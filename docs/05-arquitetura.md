@@ -1,0 +1,630 @@
+# Chama o Dev: Arquitetura
+
+> Documento 05, construído em partes.
+> **Parte 1** (seções 1 a 6): estilo e organização do código. **Parte 2** (seções 7 a 13): endpoints da API. **Parte 3** (seções 14 a 22): login com GitHub, JWT e refresh token. **Parte 4** (seções 23 a 31): integração com a API do GitHub.
+> Os nomes de classes e pacotes seguem o glossário do documento 04, seção 2 (código em inglês).
+
+## 1. Estilo da aplicação
+
+**Monólito modular:** uma única aplicação Spring Boot, dividida internamente em módulos com responsabilidades bem separadas. Não há microserviços no MVP.
+
+Motivos:
+- O MVP é pequeno. Uma aplicação só é mais simples de desenvolver, testar e publicar.
+- Os módulos já nascem separados, então uma divisão futura em serviços não exige reescrever o código.
+
+Resumo técnico:
+
+| Item | Escolha |
+|---|---|
+| Linguagem | Java 25 |
+| Framework | Spring Boot (versão compatível com Java 25) |
+| API | REST |
+| Front-end | Web, no MVP (stack e telas definidas depois da arquitetura) |
+| Persistência | Spring Data JPA |
+| Banco da plataforma | **PostgreSQL** |
+| Login | Spring Security OAuth2 Client (GitHub) |
+| Build | Maven |
+
+O H2 em memória vale **apenas** para os repositórios dos chamados (D-11). A plataforma usa PostgreSQL.
+
+## 2. Organização dos pacotes: módulo + camadas
+
+Cada módulo representa uma área do domínio e contém as suas próprias camadas.
+
+```
+dev.chamaodev
+├── ChamaODevApplication
+│
+├── shared
+│   ├── config           (segurança, CORS, beans gerais)
+│   └── exception        (exceções base e handler global)
+│
+├── user
+│   ├── controller       UserController
+│   ├── service          UserService
+│   ├── repository       UserRepository
+│   ├── entity           User
+│   └── dto
+│
+├── ticket
+│   ├── controller       TicketController
+│   ├── service          TicketService
+│   ├── repository       TicketRepository, TagRepository
+│   ├── entity           Ticket, Tag, TicketType, Difficulty
+│   └── dto
+│
+├── progress             (a relação usuário-chamado)
+│   ├── controller       ProgressController
+│   ├── service          ProgressService
+│   ├── repository       UserTicketRepository
+│   ├── entity           UserTicket, TicketStatus, CiStatus
+│   └── dto
+│
+├── profile
+│   ├── controller       ProfileController
+│   ├── service          ProfileService
+│   └── dto
+│
+├── authentication
+│   ├── controller       AuthController
+│   ├── service          GitHubOAuth2UserService, OAuth2LoginSuccessHandler,
+│   │                    JwtService, RefreshTokenService
+│   ├── repository       RefreshTokenRepository
+│   └── entity           RefreshToken
+│
+└── github               (integração externa)
+    ├── client           chamadas à API do GitHub
+    ├── service          GitHubService
+    └── dto
+```
+
+### O que cada módulo faz
+
+| Módulo | Responsabilidade | Regras de referência |
+|---|---|---|
+| `user` | Dados do usuário autenticado | RN-01 a RN-04, RN-06 |
+| `ticket` | Catálogo: listagem, detalhe, ativação e desativação | RN-07 a RN-11, RN-35 a RN-38 |
+| `progress` | Iniciar, concluir e editar link; guarda o estado de cada usuário | RN-12 a RN-25, RN-29 |
+| `profile` | Estatísticas e histórico públicos. **Só leitura**, sem entidade própria | RN-30 a RN-34 |
+| `authentication` | Login com GitHub, emissão e renovação de tokens, logout | RN-01 a RN-03 |
+| `github` | Isolado: tudo que fala com a API do GitHub passa por aqui | RN-20 a RN-22, RN-26 a RN-28 |
+| `shared` | Configuração e tratamento de erros comuns a todos | RN-24 |
+
+## 3. Regras de dependência entre módulos
+
+```
+profile ───────▶ progress ───┬──▶ user
+                             ├──▶ ticket
+                             └──▶ github
+
+authentication ──▶ user
+```
+
+`user`, `ticket` e `github` **não dependem de nenhum outro módulo**. As regras:
+
+1. **Sem ciclos.** Se o módulo A depende de B, B nunca pode depender de A.
+2. **Dentro do módulo:** `controller → service → repository`. O controller nunca acessa o repository direto.
+3. **Entre módulos:** um módulo usa o **service** de outro, nunca o repository. A exceção são as referências entre entidades (`UserTicket` aponta para `User` e `Ticket` com `@ManyToOne`).
+4. **Entidades não vazam para fora da API.** Os controllers recebem e devolvem DTOs, nunca entidades.
+5. **O módulo `github` não conhece o domínio.** Ele recebe uma URL e devolve fatos ("existe", "é público", "veio do template X", "último CI passou"). Quem decide o que isso significa é o `progress`.
+
+### Por que `profile` e `progress` ficam separados?
+
+O `profile` só **lê** e agrega dados do `progress` (totais, histórico, tags). Separar evita que o módulo de progresso, que tem regras de escrita e de transição de estado, fique carregado de consultas de estatística.
+
+### Onde fica a listagem "disponíveis para mim"?
+
+A listagem de disponíveis exclui os chamados que o usuário já tem registro, então precisa conhecer `UserTicket`. Se ela ficasse em `ticket`, esse módulo passaria a depender de `progress`, que já depende de `ticket`, e isso criaria um **ciclo**.
+
+Solução: a listagem **pública** (sem login, mostra todos os ativos) fica em `ticket`. A listagem **do usuário logado** (só disponíveis) fica em `progress`. Os endpoints são definidos na Parte 2.
+
+## 4. Convenções de nomes
+
+| Item | Convenção | Exemplo |
+|---|---|---|
+| Idioma do código | **Inglês** em classes, campos, enums, pacotes e endpoints | `UserController`, `startedAt`, `IN_PROGRESS` |
+| Idioma dos documentos | Português, com glossário no documento 04 | "chamado" = `Ticket` |
+| Pacote base | `dev.chamaodev` (a confirmar) | |
+| Pacotes | Minúsculas, sem acento, no singular | `progress`, `exception` |
+| Sufixos técnicos | Padrão do Spring | `Controller`, `Service`, `Repository`, `DTO` |
+| Enums | Valores em maiúsculas | `IN_PROGRESS` |
+
+## 5. Decisões desta parte
+
+| # | Decisão |
+|---|---|
+| A-01 | Monólito modular, sem microserviços no MVP |
+| A-02 | Pacotes organizados por **módulo + camadas** |
+| A-03 | Módulos: `user`, `ticket`, `progress`, `profile`, `authentication`, `github`, `shared` |
+| A-04 | Dependências sem ciclos; módulos conversam via service, nunca via repository |
+| A-05 | `github` é um módulo isolado e não conhece o domínio |
+| A-06 | Controllers trabalham com DTOs, não com entidades |
+| A-07 | Todo o código em inglês, documentos em português (ver M-08 no documento 04) |
+| A-08 | Banco da plataforma: **PostgreSQL** |
+
+## 6. Em aberto
+
+- Pacote base (`dev.chamaodev`).
+- Controle de versão do esquema do banco (migrations, provavelmente Flyway).
+- Como o PostgreSQL roda em desenvolvimento (provavelmente Docker Compose).
+
+## 7. Parte 2: Endpoints da API
+
+Todas as rotas ficam sob `/api`. Os nomes das rotas e dos campos JSON seguem o código, em inglês (A-07). Entre colchetes, o módulo e o controller responsável.
+
+### 7.1 Rotas públicas (sem login)
+
+| Método | Rota | O que faz | Regras |
+|---|---|---|---|
+| GET | `/api/tickets?difficulty=EASY&type=BUG&page=0&size=10` | Lista os chamados **ativos**, paginada. `difficulty` é obrigatório; `type` é opcional. Ordenação por `id` crescente | RN-05, RN-08, RN-10 |
+| GET | `/api/tickets/{id}` | Detalhe de um chamado ativo (título, descrição, tipo, nível, tags, link do template) | RN-05, RN-07 |
+| GET | `/api/profiles/{username}` | Perfil público: totais, concluídos por nível e tipo, tags praticadas e histórico de concluídos | RN-30 a RN-32 |
+
+Responsáveis: `ticket.TicketController` e `profile.ProfileController`.
+
+### 7.2 Rotas do usuário logado (`/api/me`)
+
+| Método | Rota | O que faz | Regras |
+|---|---|---|---|
+| GET | `/api/me` | Dados do usuário logado | RN-02 |
+| GET | `/api/me/tickets/available?difficulty=EASY&type=BUG&page=0&size=10` | Lista só os chamados **disponíveis** para ele (ativos e sem registro dele) | RN-09, RN-10 |
+| GET | `/api/me/tickets?status=IN_PROGRESS` | Os chamados dele. `status` opcional: `IN_PROGRESS` ou `COMPLETED` | RN-33 |
+| POST | `/api/me/tickets/{ticketId}/start` | Inicia o chamado. Cria o `UserTicket` em `IN_PROGRESS` | RN-14, RN-15 |
+| POST | `/api/me/tickets/{ticketId}/complete` | Conclui o chamado. Corpo: `{ "solutionUrl": "..." }` | RN-16, RN-19 a RN-22, RN-26 a RN-29 |
+| PUT | `/api/me/tickets/{ticketId}/solution` | Troca o link da solução de um chamado já concluído. Corpo: `{ "solutionUrl": "..." }` | RN-25 |
+| POST | `/api/me/tickets/{ticketId}/ci/refresh` | Reconsulta o selo de CI de um chamado concluído (no máximo uma vez por minuto) | RN-29, RN-41 |
+| DELETE | `/api/me` | Exclui a conta e todos os dados do usuário. Fluxo de confirmação a definir | RN-40 |
+
+Responsáveis: `user.UserController` (`/api/me`, `DELETE /api/me`) e `progress.ProgressController` (todas as rotas de `/api/me/tickets`).
+
+Como o usuário é sempre o logado, **nenhuma rota recebe o id do usuário na URL**. Isso garante a RN-06 (cada um só mexe nos próprios chamados), porque não existe como informar o usuário de outra pessoa.
+
+### 7.3 Rotas de login e tokens
+
+| Método | Rota | O que faz |
+|---|---|---|
+| GET | `/oauth2/authorization/github` | Inicia o login: redireciona para o GitHub (gerada pelo Spring Security) |
+| GET | `/login/oauth2/code/github` | Volta do GitHub com o `code` e conclui o login (gerada pelo Spring Security) |
+| POST | `/api/auth/refresh` | Troca o refresh token (cookie) por um novo access token e um novo refresh token |
+| POST | `/api/auth/logout` | Revoga o refresh token e limpa o cookie |
+
+O passo a passo está na Parte 3. As rotas `/api/auth/**` são tratadas por `authentication.AuthController`.
+
+### 7.4 Rotas administrativas (mantenedores)
+
+Cadastrar, atualizar e ativar/desativar chamados (RN-37). O formato depende de como os chamados chegam à plataforma (RN-38), que ainda está em aberto. Rota provisória: `PATCH /api/admin/tickets/{id}/active`.
+
+## 8. Quando um estado só pode ser alcançado por um caminho
+
+| Ação | Só funciona se... | Caso contrário |
+|---|---|---|
+| `start` | O chamado existe, está ativo e o usuário **não tem** registro dele | 404 ou 409 |
+| `complete` | O `UserTicket` existe e está `IN_PROGRESS` | 404 ou 409 |
+| `solution` (editar) | O `UserTicket` existe e está `COMPLETED` | 404 ou 409 |
+
+## 9. Códigos de status e erros
+
+| Status | Quando |
+|---|---|
+| 200 OK | Leituras e atualizações bem-sucedidas |
+| 201 Created | `start` criou o registro |
+| 204 No Content | `DELETE /api/me` bem-sucedido |
+| 400 Bad Request | Corpo ou parâmetro malformado (ex.: `difficulty` ausente ou inválido) |
+| 401 Unauthorized | Rota de `/api/me` sem token, com token inválido ou expirado, ou refresh token inválido |
+| 404 Not Found | Chamado inexistente ou inativo, ou perfil inexistente |
+| 429 Too Many Requests | Atualização do selo de CI pedida antes de 1 minuto da última |
+| 409 Conflict | Transição de estado inválida (ex.: iniciar de novo, concluir sem iniciar) |
+| 422 Unprocessable Entity | O link da solução foi recusado pelas regras de negócio |
+| 503 Service Unavailable | A API do GitHub está indisponível (RN-24) |
+
+Formato de erro, igual em toda a API:
+
+```json
+{
+  "timestamp": "2026-12-08T21:40:00Z",
+  "status": 422,
+  "code": "REPOSITORY_NOT_FROM_TEMPLATE",
+  "message": "O repositório não foi criado a partir do template deste chamado.",
+  "path": "/api/me/tickets/12/complete"
+}
+```
+
+O campo `code` é estável e pensado para quem consome a API. O texto de `message` pode mudar.
+
+| `code` | Status | Regra |
+|---|---|---|
+| `TICKET_NOT_FOUND` | 404 | RN-09, RN-11 |
+| `TICKET_ALREADY_STARTED` | 409 | RN-13, RN-14 |
+| `TICKET_NOT_IN_PROGRESS` | 409 | RN-16 |
+| `TICKET_NOT_COMPLETED` | 409 | RN-25 |
+| `INVALID_REPOSITORY_URL` | 422 | RN-20 |
+| `REPOSITORY_NOT_FOUND_OR_PRIVATE` | 422 | RN-21 |
+| `REPOSITORY_NOT_FROM_TEMPLATE` | 422 | RN-22 |
+| `GITHUB_UNAVAILABLE` | 503 | RN-24 |
+| `CI_REFRESH_TOO_SOON` | 429 | RN-41 |
+| `TOKEN_EXPIRED` | 401 | Access token expirou: o cliente deve chamar `/api/auth/refresh` |
+| `INVALID_TOKEN` | 401 | Access token ausente, malformado ou com assinatura inválida |
+| `INVALID_REFRESH_TOKEN` | 401 | Refresh token ausente, expirado, revogado ou já usado |
+
+## 10. Paginação
+
+As listagens usam o mesmo formato:
+
+```json
+{
+  "content": [ { "id": 1, "title": "...", "shortDescription": "...", "type": "BUG", "difficulty": "EASY", "tags": ["jpa", "transacoes"] } ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 27,
+  "totalPages": 3
+}
+```
+
+`page` começa em 0. O tamanho padrão é 10 (RN-10).
+
+## 11. Exclusão de conta sem dependência entre módulos
+
+`DELETE /api/me` precisa apagar o `User` e todos os `UserTicket` dele. Mas `progress` depende de `user`, então `user` não pode chamar `progress` (isso seria um ciclo).
+
+Solução: as chaves estrangeiras de `user_ticket` e de `refresh_token` para `user` são criadas com **exclusão em cascata** no banco (`ON DELETE CASCADE`). O `UserService` apaga só o usuário, e o PostgreSQL remove os registros de progresso e os refresh tokens junto. Isso mantém as dependências do documento (seção 3) intactas.
+
+## 12. Decisões da Parte 2
+
+| # | Decisão |
+|---|---|
+| A-09 | Duas listagens: pública em `/api/tickets` e do usuário em `/api/me/tickets/available` |
+| A-10 | Rotas do usuário ficam sob `/api/me`, sem id de usuário na URL |
+| A-11 | Ações de estado são `POST .../start` e `POST .../complete`; edição do link é `PUT .../solution` |
+| A-12 | Erros seguem um formato único, com `code` estável |
+| A-13 | Transição de estado inválida responde 409; link recusado responde 422; GitHub fora do ar responde 503 |
+| A-14 | Exclusão de conta usa `ON DELETE CASCADE` no banco, sem acoplar `user` a `progress` |
+
+## 13. Em aberto (Parte 2)
+
+- Rotas administrativas completas (dependem de RN-38).
+- Como a plataforma identifica um mantenedor (provavelmente uma lista de `githubId` autorizados na configuração).
+- Fluxo da confirmação em `DELETE /api/me` (RN-40).
+
+## 14. Parte 3: Login com GitHub, JWT e refresh token
+
+O login usa o fluxo OAuth 2.0 **Authorization Code**: a plataforma nunca vê a senha do usuário, quem autentica é o GitHub. Depois do login, a API deixa de depender de sessão e passa a trabalhar com dois tokens: um **access token** (JWT, curto) e um **refresh token** (longo, guardado no banco).
+
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant A as API Chama o Dev
+    participant G as GitHub
+
+    N->>A: GET /oauth2/authorization/github
+    A-->>N: redireciona para o GitHub (client_id, scope, state)
+    N->>G: usuário entra e autoriza o app
+    G-->>N: redireciona para /login/oauth2/code/github?code=...&state=...
+    N->>A: GET /login/oauth2/code/github?code=...&state=...
+    A->>G: troca o code por um token (usa o client_secret)
+    A->>G: GET api.github.com/user
+    G-->>A: id, login, name, avatar_url
+    Note over A: cria ou atualiza o User e gera o refresh token
+    A-->>N: Set-Cookie refresh_token + redireciona para a URL final
+    N->>A: POST /api/auth/refresh (cookie enviado sozinho)
+    A-->>N: 200 { accessToken, expiresIn } + novo refresh token no cookie
+    N->>A: GET /api/me (Authorization: Bearer accessToken)
+    A-->>N: dados do usuário logado
+    Note over N,A: 15 min depois: 401 TOKEN_EXPIRED, e o cliente chama /api/auth/refresh de novo
+```
+
+Pontos importantes:
+- O `code` é de uso único e vida curta, e a troca por token acontece **de servidor para servidor**, onde o `client_secret` está seguro.
+- O `state` é um valor aleatório gerado pela API e conferido na volta. Ele impede um login forjado.
+- O token do GitHub é usado **só** para buscar os dados do usuário durante o login. A plataforma não o guarda.
+- O Spring guarda uma sessão **temporária** só durante essa troca com o GitHub (é onde ele lembra do `state`). Ao fim do login, essa sessão é invalidada, e a API segue sem estado.
+
+## 15. Dois tokens, dois papéis
+
+| | Access token | Refresh token |
+|---|---|---|
+| Formato | JWT assinado (HS256) | String aleatória opaca (256 bits), **não** é JWT |
+| Validade | 15 minutos | 14 dias |
+| Para que serve | Autenticar cada chamada à API | Obter um novo access token sem novo login |
+| Como viaja | Cabeçalho `Authorization: Bearer ...` | Cookie `refresh_token` (`HttpOnly`, `Secure` em produção, `SameSite=Lax`, `Path=/api/auth`) |
+| Onde fica | Memória do cliente | Cookie no navegador e **hash** no banco |
+| Validação | Só pela assinatura, **sem consultar o banco** | Consulta ao banco a cada uso |
+| Dura quanto | Expira sozinho | Rotaciona a cada uso e pode ser revogado |
+
+**Claims do access token:** `sub` (id interno do usuário), `username`, `iss`, `iat`, `exp`. Nada sensível. A chave de assinatura fica na variável de ambiente `JWT_SECRET` (mínimo de 32 bytes).
+
+**Por que o refresh token é guardado como hash:** se alguém vazar o banco, os hashes não servem para renovar sessões. É o mesmo princípio do hash de senha.
+
+Tabela técnica `refresh_token` (não é entidade de domínio):
+
+| Campo | Observação |
+|---|---|
+| `id` | Identificador interno |
+| `user_id` | FK para `user` com `ON DELETE CASCADE` |
+| `token_hash` | SHA-256 do token, único |
+| `created_at` | |
+| `expires_at` | Criação mais 14 dias |
+| `revoked_at` | Nulo enquanto o token estiver ativo |
+
+## 16. As peças no Spring
+
+| Peça | Módulo | O que faz |
+|---|---|---|
+| `SecurityConfig` | `shared.config` | Liga `oauth2Login()` e `oauth2ResourceServer` com JWT, define as rotas públicas, a API sem sessão e o 401 em JSON |
+| `GitHubOAuth2UserService` | `authentication.service` | Chamado pelo Spring depois que o GitHub devolve os dados. Extrai `id`, `login`, `name` e `avatar_url` |
+| `OAuth2LoginSuccessHandler` | `authentication.service` | Ao fim do login: chama `UserService.upsert`, gera o refresh token, grava o cookie, invalida a sessão temporária e redireciona |
+| `JwtService` | `authentication.service` | Gera o access token e fornece o decodificador usado para validá-lo |
+| `RefreshTokenService` | `authentication.service` | Gera, rotaciona, revoga e valida refresh tokens (faz o hash) |
+| `RefreshToken` e `RefreshTokenRepository` | `authentication` | Persistência dos refresh tokens |
+| `AuthController` | `authentication.controller` | `POST /api/auth/refresh` e `POST /api/auth/logout` |
+| `UserService.upsert(...)` | `user.service` | Cria o `User` no primeiro login ou atualiza `username`, `name` e `avatarUrl` |
+
+Dependência: `authentication → user` (já prevista na seção 3). Nos controllers de `/api/me`, o usuário logado chega por `@AuthenticationPrincipal`, extraído do `sub` do JWT. Nenhuma rota recebe id de usuário na URL (A-10).
+
+## 17. Configuração no GitHub
+
+1. Registrar um **OAuth App** em GitHub → Settings → Developer settings → OAuth Apps.
+2. Preencher a **Authorization callback URL**: `http://localhost:8080/login/oauth2/code/github` (desenvolvimento).
+3. Copiar o `client-id` e gerar o `client-secret`.
+4. Criar **dois OAuth Apps**: desenvolvimento e produção, cada um com callback URL e chaves próprias.
+5. Guardar `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `JWT_SECRET` em **variáveis de ambiente**, nunca no repositório.
+
+**Escopo pedido:** `read:user` (dados públicos do perfil). Não se pede e-mail (RN-04).
+
+| GitHub | Campo do `User` |
+|---|---|
+| `id` | `githubId` |
+| `login` | `username` |
+| `name` | `name` |
+| `avatar_url` | `avatarUrl` |
+
+## 18. Segurança das rotas
+
+| Rotas | Acesso |
+|---|---|
+| `GET /api/tickets/**`, `GET /api/profiles/**` | Público |
+| `/oauth2/**`, `/login/**` | Público (fazem parte do login) |
+| `/api/auth/refresh`, `/api/auth/logout` | Público, mas exigem o cookie do refresh token |
+| `/api/me/**` | Exige access token válido |
+| `/api/admin/**` | Exige mantenedor (a definir, ver seção 22) |
+
+Duas configurações que **não** são o padrão do Spring e precisam ser feitas de propósito:
+- **Sem redirecionamento para tela de login.** Quem chega sem token válido recebe **401 em JSON** (`INVALID_TOKEN` ou `TOKEN_EXPIRED`), nunca um redirecionamento.
+- **API sem sessão.** As rotas `/api/**` não criam nem usam sessão.
+
+**CSRF:** o access token viaja no cabeçalho `Authorization`, que o navegador não anexa sozinho, então as rotas de `/api/**` não sofrem CSRF e a proteção fica desligada nelas. Os dois endpoints que usam cookie (`refresh` e `logout`) aceitam só `POST` e o cookie é `SameSite=Lax`, então um site externo não consegue disparar o envio do cookie.
+
+## 19. Renovação e logout
+
+**Renovação (`POST /api/auth/refresh`):**
+
+```
+1. Lê o cookie e calcula o hash
+2. Hash não existe no banco ──────────────▶ 401 INVALID_REFRESH_TOKEN
+3. Token já revogado (alguém reusou) ─────▶ revoga TODOS os tokens do usuário
+                                           e responde 401 INVALID_REFRESH_TOKEN
+4. Token expirado ────────────────────────▶ 401 INVALID_REFRESH_TOKEN
+5. Tudo certo:
+     marca o token atual como revogado
+     cria um novo refresh token (novo cookie)
+     gera um novo access token
+     responde 200 { accessToken, expiresIn }
+```
+
+Isso é **rotação de refresh token**: cada token só vale uma vez. Se um token roubado for usado depois do original (ou vice-versa), o reuso é detectado no passo 3, e todas as sessões do usuário são derrubadas, o que obriga a um novo login com o GitHub. A operação roda numa transação.
+
+**Logout (`POST /api/auth/logout`):** revoga o refresh token do cookie, limpa o cookie e responde 204.
+
+**Limite aceito no MVP:** o access token é *stateless* e não pode ser cancelado. Depois do logout, ele continua válido até expirar (no máximo 15 minutos). É o preço de validar o token sem consultar o banco.
+
+## 20. Primeiro login e logins seguintes
+
+```
+Chegou um login do GitHub (githubId = 987)
+        │
+        ▼
+  Existe User com githubId 987?
+     ├── sim → atualiza username, name e avatarUrl (RN-02)
+     └── não → cria o User (RN-03)
+        │
+        ▼
+  Gera o refresh token e grava o cookie
+```
+
+Se dois logins do mesmo usuário chegarem juntos no primeiro acesso, os dois podem tentar criar o `User`. A restrição de unicidade do `githubId` barra o segundo, e o serviço trata o erro buscando o usuário recém-criado. Quem garante a regra é o banco, não só o código.
+
+## 21. Decisões da Parte 3
+
+| # | Decisão |
+|---|---|
+| A-15 | Login com `oauth2Login()` do Spring Security (Authorization Code) |
+| A-16 | Escopo `read:user`, sem e-mail |
+| A-17 | O token do GitHub é usado só durante o login e não é guardado |
+| A-18 | **JWT (access token) + refresh token**, sem sessão na API. Escolha do Breno |
+| A-19 | Access token: JWT HS256, 15 minutos. Refresh token: opaco, 14 dias, rotativo, só o hash no banco |
+| A-20 | Refresh token em cookie `HttpOnly`, `Path=/api/auth`, `SameSite=Lax` |
+| A-21 | Reuso de refresh token revogado derruba todas as sessões do usuário |
+| A-22 | Rotas protegidas respondem 401 em JSON, nunca redirecionam |
+| A-23 | Dois OAuth Apps (desenvolvimento e produção), chaves em variáveis de ambiente |
+| A-24 | Criação do usuário protegida pela unicidade de `githubId` no banco |
+| A-25 | CSRF desligado em `/api/**` (autenticação por cabeçalho); endpoints de cookie só aceitam `POST` |
+
+## 22. Em aberto (Parte 3)
+
+- **Primeiro access token em desenvolvimento:** o front-end (que entra no MVP, D-15) chama `POST /api/auth/refresh` ao carregar. Para testar a API sozinha no Postman, pode-se copiar o token pelo front-end ou por uma página de apoio só do perfil de desenvolvimento.
+- Para onde o usuário é redirecionado depois do login (URL do front-end, em configuração, ex.: `/auth/callback`).
+- Validar o JWT com o suporte de *resource server* do Spring (recomendado, menos código) ou com um filtro próprio.
+- Limpeza periódica de refresh tokens expirados (tarefa agendada).
+- **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site.
+- Como identificar mantenedores em `/api/admin/**` (proposta: lista de `githubId` na configuração, refletida em uma claim do JWT).
+- HS256 (uma só aplicação) ou RS256 (se outros serviços precisarem verificar o token), quando houver mais de um serviço.
+
+## 23. Parte 4: Integração com a API do GitHub
+
+O módulo `github` faz duas consultas à API REST do GitHub quando um chamado é concluído (ou o link é editado): **validar o repositório** e **ler o resultado do CI**. Elas têm pesos diferentes.
+
+| | Validar o repositório | Ler o CI |
+|---|---|---|
+| Regras | RN-20, RN-21, RN-22 | RN-26, RN-27, RN-28 |
+| Pode bloquear a conclusão? | **Sim** (repositório inválido ou GitHub fora do ar) | **Não**, é só informativo |
+| Se o GitHub falhar | 503 `GITHUB_UNAVAILABLE` (RN-24) | Selo `UNAVAILABLE` e a conclusão segue |
+
+## 24. As duas chamadas ao GitHub
+
+**1. Dados do repositório:** `GET /repos/{owner}/{repo}`
+
+Campos usados na resposta:
+
+| Campo | Para quê |
+|---|---|
+| `private` | Recusar repositório privado (RN-21) |
+| `template_repository.full_name` | Conferir se veio do template do chamado (RN-22). É `null` se o repositório não foi gerado de um template |
+| `default_branch` | Saber qual é o branch principal para ler o CI (RN-26). O usuário pode usar `main` ou `master` |
+
+Resposta 404 significa que o repositório não existe ou é privado. A plataforma trata os dois casos igual (`REPOSITORY_NOT_FOUND_OR_PRIVATE`), porque do lado de fora o GitHub também não diferencia.
+
+**2. Último CI:** `GET /repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch={default_branch}&status=completed&per_page=1`
+
+O nome `ci.yml` vem do Padrão de Chamado (documento 02, seção 7): todo chamado tem o mesmo workflow com o mesmo nome. Isso permite perguntar pelo workflow certo, mesmo que o usuário crie outros.
+
+Como a resposta vira selo (RN-27):
+
+| `conclusion` do último run concluído | Selo |
+|---|---|
+| `success` | `PASSING` |
+| `failure`, `timed_out`, `startup_failure` | `FAILING` |
+| Qualquer outro valor (`cancelled`, `skipped`, `neutral`...), nenhum run, ou erro na consulta | `UNAVAILABLE` |
+
+Só entra o último run **concluído**. Um run ainda em andamento é ignorado.
+
+Todas as chamadas levam os cabeçalhos `Accept: application/vnd.github+json`, `X-GitHub-Api-Version` e `User-Agent` (o GitHub exige o `User-Agent`).
+
+## 25. Interpretando o link (RN-20)
+
+O link do usuário **nunca** é chamado diretamente. A plataforma extrai `owner` e `repo` dele e monta a URL da API por conta própria.
+
+```
+https://github.com/obrenoxs/chamado-001-estorno   ──▶ owner = obrenoxs
+                                                      repo  = chamado-001-estorno
+                                                      chamada: https://api.github.com/repos/obrenoxs/chamado-001-estorno
+```
+
+- Formato aceito: `https://github.com/<owner>/<repo>`, com barra final ou `.git` opcionais (a plataforma normaliza e guarda sem eles).
+- Qualquer outro formato é recusado com `INVALID_REPOSITORY_URL`: outro domínio, caminhos extras como `/tree/main` ou `/pull/3`, ou `http` sem o `s`.
+- **Segurança:** como o host é sempre `api.github.com` e só `owner` e `repo` (validados por regra de caracteres) entram na URL, o usuário não consegue fazer o servidor chamar um endereço qualquer (ataque de SSRF).
+
+## 26. Quem faz o quê (módulo `github`)
+
+O módulo `github` **não conhece o domínio** (A-05): ele devolve fatos, e o `progress` decide o que fazer com eles.
+
+| Classe | Módulo | Responsabilidade |
+|---|---|---|
+| `GitHubRepositoryRef` | `github.dto` | Valor com `owner` e `repo`. Faz o *parse* do link e recusa formatos inválidos |
+| `GitHubRepositoryInfo` | `github.dto` | Fatos do repositório: `fullName`, `isPrivate`, `defaultBranch`, `templateFullName` (pode ser nulo) |
+| `GitHubWorkflowRun` | `github.dto` | Fatos do último run: `status` e `conclusion` (texto cru do GitHub) |
+| `GitHubClient` | `github.client` | Faz as chamadas HTTP com `RestClient`. Traduz erros de rede em exceções técnicas |
+| `GitHubService` | `github.service` | API do módulo: `getRepository(ref)` e `getLatestCompletedRun(ref, branch)` |
+
+Exceções técnicas do módulo `github`:
+
+| Exceção | Quando |
+|---|---|
+| `InvalidRepositoryUrlException` | O link não segue o formato |
+| `RepositoryNotFoundException` | O GitHub respondeu 404 |
+| `GitHubUnavailableException` | Timeout, erro 5xx, limite de requisições esgotado ou falha de rede |
+
+O `progress` captura essas exceções e as converte nos códigos da API (`INVALID_REPOSITORY_URL`, `REPOSITORY_NOT_FOUND_OR_PRIVATE`, `GITHUB_UNAVAILABLE`). O mapeamento do texto do GitHub para `CiStatus` também é feito no `progress`, porque `CiStatus` pertence a ele.
+
+## 27. O fluxo de concluir um chamado
+
+```
+POST /api/me/tickets/{id}/complete  { "solutionUrl": "..." }
+        │
+ 1. Carrega o UserTicket do usuário ──── não existe ou não está IN_PROGRESS ─▶ 404 / 409
+ 2. Interpreta o link (RN-20) ────────── formato inválido ─────────────────▶ 422 INVALID_REPOSITORY_URL
+ 3. GET /repos/{owner}/{repo}
+       404 ──────────────────────────────────────────────────────────────▶ 422 REPOSITORY_NOT_FOUND_OR_PRIVATE
+       private = true ───────────────────────────────────────────────────▶ 422 REPOSITORY_NOT_FOUND_OR_PRIVATE
+       template_repository diferente do template do chamado ─────────────▶ 422 REPOSITORY_NOT_FROM_TEMPLATE
+       GitHub fora do ar ────────────────────────────────────────────────▶ 503 GITHUB_UNAVAILABLE
+ 4. GET .../actions/workflows/ci.yml/runs ─ qualquer falha vira UNAVAILABLE, sem bloquear
+ 5. Transação curta: recarrega o UserTicket, confere o estado de novo e grava
+       link normalizado, completedAt = agora, ciStatus, ciCheckedAt = agora
+        │
+        ▼
+     200 com o chamado concluído
+```
+
+A edição do link (`PUT .../solution`, RN-25) usa o mesmo fluxo, mas parte de um `UserTicket` em `COMPLETED`.
+
+**Regra importante: nunca chamar o GitHub dentro da transação do banco.** Durante os passos 2 a 4 não há transação aberta. Se a chamada ficasse dentro dela, a conexão com o PostgreSQL ficaria presa enquanto o servidor espera a resposta de uma API externa, e várias conclusões simultâneas poderiam esgotar o pool de conexões.
+
+Por isso o passo 5 **confere o estado de novo**: entre o passo 1 e o 5, o usuário pode ter clicado duas vezes em concluir. A segunda requisição encontra o chamado já `COMPLETED` e recebe 409. Um campo de versão (`@Version`, bloqueio otimista) em `UserTicket` protege contra duas edições simultâneas.
+
+## 28. Atualizar o selo sob demanda (RN-29, RN-41)
+
+Quem conclui logo depois de dar o *push* costuma encontrar o CI ainda rodando, e o selo nasce `UNAVAILABLE`. Por isso existe `POST /api/me/tickets/{ticketId}/ci/refresh`:
+
+1. O `UserTicket` precisa estar `COMPLETED` (senão 409).
+2. Se `ciCheckedAt` tem menos de 1 minuto, responde 429 `CI_REFRESH_TOO_SOON`.
+3. Repete só a chamada de CI (passo 4 acima), usando o link já salvo.
+4. Grava o novo `ciStatus` e `ciCheckedAt`. Se o GitHub falhar, mantém o valor anterior e responde 503.
+
+O intervalo de 1 minuto protege o limite de requisições do GitHub (seção 29). Quando o front-end estiver pronto, o botão "atualizar selo" pode mostrar esse tempo de espera.
+
+## 29. Limite de requisições e credencial
+
+O GitHub limita as chamadas: sem credencial, **60 por hora por IP**, o que é muito pouco para uma plataforma. Com credencial, o limite sobe para **5.000 por hora**. Cada conclusão gasta **2 chamadas** (repositório e CI), então 5.000/h comporta cerca de 2.500 conclusões por hora, muito mais do que o MVP precisa.
+
+| Opção | Comentário |
+|---|---|
+| **Personal Access Token fine-grained** (proposta para o MVP) | Simples. Criado em uma conta dos mantenedores, com acesso **somente leitura a repositórios públicos** e nenhuma outra permissão. Guardado em `GITHUB_API_TOKEN` |
+| GitHub App | Mais correto para produção e não depende de uma conta pessoal, mas dá mais trabalho de configuração |
+
+Esse token **não é** o token do usuário: a plataforma não guarda o token do login (A-17). Ele nunca vai para os logs nem para o front-end.
+
+Se o limite esgotar, o GitHub responde 403 ou 429 com o cabeçalho `X-RateLimit-Remaining: 0`. O `GitHubClient` trata isso como `GitHubUnavailableException`.
+
+Configuração do módulo (`application.properties`):
+
+| Propriedade | Valor padrão |
+|---|---|
+| `github.api.base-url` | `https://api.github.com` |
+| `github.api.token` | `${GITHUB_API_TOKEN}` |
+| `github.api.connect-timeout` | 3 s |
+| `github.api.read-timeout` | 5 s |
+| `github.ci.workflow-file` | `ci.yml` |
+
+Sem tentativas automáticas (*retry*) no MVP: se falhar, o usuário tenta de novo (RN-24).
+
+## 30. Decisões da Parte 4
+
+| # | Decisão |
+|---|---|
+| A-26 | Duas consultas ao GitHub: repositório (bloqueia) e CI (informativo) |
+| A-27 | O CI é lido pelo workflow `ci.yml` no branch padrão do repositório, último run **concluído** |
+| A-28 | O link do usuário nunca é chamado; só `owner` e `repo`, validados, entram na URL da API |
+| A-29 | O módulo `github` devolve fatos crus; o `progress` converte para `CiStatus` e para os códigos de erro |
+| A-30 | Nenhuma chamada ao GitHub dentro de transação de banco |
+| A-31 | A transação final confere o estado de novo e usa bloqueio otimista (`@Version`) |
+| A-32 | Rota `POST /api/me/tickets/{ticketId}/ci/refresh` com intervalo mínimo de 1 minuto (RN-41) |
+| A-33 | Credencial do servidor: PAT fine-grained só leitura em repositórios públicos; GitHub App depois |
+| A-34 | Sem retry automático no MVP; timeouts de 3 s (conexão) e 5 s (leitura) |
+
+## 31. Em aberto (Parte 4)
+
+- Se o PAT funciona sem permissões extras para ler `actions/runs` de repositórios públicos (validar no piloto, com o primeiro chamado).
+- Se o repositório de template for **renomeado ou transferido**, o `full_name` muda e a comparação da RN-22 falha. Alternativa: comparar pelo **id** do repositório de template, guardado no `Ticket`. A decidir se vale o campo extra.
+- Se vale ganhar um selo `RUNNING` ("CI em andamento"), em vez de usar `UNAVAILABLE` para esse caso.
+- Atualização automática periódica do selo (tarefa agendada), em vez de só sob demanda.
+- Trocar o PAT por um GitHub App antes de abrir para outros usuários.
+
+## Histórico
+
+| Data | Alteração |
+|---|---|
+| 2026-12-08 | Parte 1: estilo e organização do código |
+| 2026-12-08 | Código em inglês (A-07) e banco PostgreSQL (A-08) |
+| 2026-12-08 | Parte 2: endpoints da API (seções 7 a 13) |
+| 2026-12-08 | Parte 3: fluxo do login com GitHub (rascunho com sessão em cookie) |
+| 2026-12-09 | Parte 3 reescrita: JWT + refresh token no lugar da sessão (A-18 a A-25). Ajustes nas seções 2, 7.3, 9, 11 e 13 |
+| 2026-12-09 | Parte 4: integração com a API do GitHub (seções 23 a 31). Endpoint de atualização do selo, código 429 e ajustes de front-end |
