@@ -584,7 +584,7 @@ Esse token **não é** o token do usuário: a plataforma não guarda o token do 
 
 Se o limite esgotar, o GitHub responde 403 ou 429 com o cabeçalho `X-RateLimit-Remaining: 0`. O `GitHubClient` trata isso como `GitHubUnavailableException`.
 
-Configuração do módulo (`application.properties`):
+Configuração do módulo (`application.yml`):
 
 | Propriedade | Valor padrão |
 |---|---|
