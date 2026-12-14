@@ -1,12 +1,8 @@
 spring:
   application:
     name: chama-o-dev
-  config:
-    import: optional:file:.env[.properties]
-  datasource:
-    url: ${DB_URL}
-    username: ${DB_USER}
-    password: ${DB_PASSWORD}
+  profiles:
+    default: dev
   jpa:
     open-in-view: false
     hibernate:
@@ -15,3 +11,14 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}

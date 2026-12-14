@@ -1,0 +1,4 @@
+logging:
+  level:
+    org.testcontainers: warn
+    com.github.dockerjava: warn
