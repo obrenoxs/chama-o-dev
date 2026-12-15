@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <img alt="Status" src="https://img.shields.io/badge/status-em%20planejamento-FF7A1A?style=flat-square">
+  <img alt="Status" src="https://img.shields.io/badge/status-em%20desenvolvimento-FF7A1A?style=flat-square">
+  <a href="https://github.com/obrenoxs/chama-o-dev/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/obrenoxs/chama-o-dev/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Java" src="https://img.shields.io/badge/Java-25-1B1A2E?style=flat-square&logo=openjdk&logoColor=white">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-backend-6DB33F?style=flat-square&logo=springboot&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-banco-4169E1?style=flat-square&logo=postgresql&logoColor=white">
@@ -16,7 +17,7 @@ Plataforma para quem está começando e quer **praticar o dia a dia real de dese
 
 Você entende um código que não escreveu, lê a documentação, corrige um bug ou implementa uma feature sem quebrar o que já existe, e entrega o link da sua solução. Cada chamado concluído aparece no seu perfil público.
 
-> **Status:** o projeto está na fase de planejamento. A documentação, o modelo de domínio, a arquitetura e o design das telas estão prontos (veja [`docs/`](docs/)). O código começa pela fundação do backend.
+> **Status:** em desenvolvimento inicial. A documentação, o modelo de domínio, a arquitetura e o design das telas estão prontos (veja [`docs/`](docs/)). A fundação do backend também: banco com Flyway, tratamento de erros, testes de arquitetura e CI. Próximo passo: o módulo `user`. As rotas de negócio ainda não existem.
 
 ## Sumário
 
@@ -30,6 +31,7 @@ Você entende um código que não escreveu, lê a documentação, corrige um bug
 - [API](#api)
 - [Regras importantes](#regras-importantes)
 - [Como rodar](#como-rodar)
+- [Estrutura do repositório](#estrutura-do-repositório)
 - [Documentação](#documentação)
 - [Roadmap](#roadmap)
 - [Autor](#autor)
@@ -117,12 +119,12 @@ O protótipo das telas está em [`docs/telas/`](docs/telas/), seguindo o [design
 | Camada | Tecnologia |
 | --- | --- |
 | Linguagem | Java 25 (LTS) |
-| Framework | Spring Boot (Web, Security, Data JPA, Validation, Actuator) |
+| Framework | Spring Boot 4 (Web, Security, Data JPA, Validation, Actuator) |
 | Banco de dados | PostgreSQL, com migrações Flyway |
 | Autenticação | Login OAuth2 com GitHub, JWT de acesso (15 min) e refresh token rotativo |
 | Integração | API REST do GitHub, via `RestClient` |
-| Testes | JUnit, Mockito, Testcontainers, MockMvc, ArchUnit |
-| Build e CI | Maven e GitHub Actions |
+| Testes | JUnit, MockMvc, Testcontainers, ArchUnit (Mockito nos testes de service) |
+| Build e CI | Maven (wrapper `./mvnw`) e GitHub Actions |
 | Hospedagem | Front-end na Vercel e backend no Railway |
 
 Os chamados em si são repositórios separados, em Java 25 com Spring Boot e H2, seguindo o [Padrão de Chamado](docs/02-padrao-de-chamado.md).
@@ -240,26 +242,61 @@ Todas as regras estão em [`docs/03-regras-de-negocio.md`](docs/03-regras-de-neg
 
 ## Como rodar
 
-> Disponível a partir da fase de fundação do backend. Os passos abaixo são o plano.
-
-Pré-requisitos: Java 25, Docker e Docker Compose.
+Pré-requisitos: **Java 25** e **Docker** com Docker Compose.
 
 ```bash
 git clone https://github.com/obrenoxs/chama-o-dev.git
 cd chama-o-dev
-cp .env.example .env     # preencha as variáveis abaixo
-docker compose up -d     # PostgreSQL
-./mvnw spring-boot:run
+cp .env.example .env      # preencha os valores (tabela abaixo)
+docker compose up -d      # PostgreSQL em localhost:5432
+./mvnw spring-boot:run    # API em http://localhost:8080
 ```
 
-| Variável | Para que serve |
-| --- | --- |
-| `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` | OAuth App do GitHub, para o login |
-| `GITHUB_API_TOKEN` | Token somente leitura, para ampliar o limite de chamadas da API |
-| `JWT_SECRET` | Chave do token de acesso (mínimo de 32 bytes) |
-| Variáveis do banco | Endereço, usuário e senha do PostgreSQL |
+O perfil `dev` é o padrão no ambiente local e lê as variáveis do arquivo `.env`. Em produção não existe `.env`: as mesmas variáveis vêm do ambiente da hospedagem.
 
-Testes: `./mvnw verify` (o Testcontainers precisa do Docker).
+> Por enquanto a API responde `401` em todas as rotas, porque o Spring Security está no padrão. As regras reais de acesso entram junto com o login com GitHub.
+
+### Variáveis de ambiente
+
+| Variável | Para que serve | Necessária desde |
+| --- | --- | --- |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Banco e credenciais do PostgreSQL do Compose | Agora |
+| `DB_URL` | URL JDBC, por exemplo `jdbc:postgresql://localhost:5432/chamaodev` | Agora |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth App do GitHub, para o login | Fase de autenticação |
+| `JWT_SECRET` | Chave de assinatura do token de acesso (mínimo de 32 bytes, por exemplo `openssl rand -base64 48`) | Fase de autenticação |
+| `GITHUB_API_TOKEN` | Token fine-grained somente leitura de repositórios públicos, para ampliar o limite da API do GitHub | Fase de integração |
+
+O `.env` está no `.gitignore` e **nunca** vai para o Git. Se um segredo for exposto, revogue e gere outro.
+
+### Testes
+
+```bash
+./mvnw verify
+```
+
+Rodam os testes do tratamento de erros, as regras de arquitetura (ArchUnit) e os testes de integração. Estes últimos usam o Testcontainers, que cria um PostgreSQL descartável: o Docker precisa estar ligado, e o `.env` não é usado (perfil `test`).
+
+### Comandos úteis
+
+| Comando | O que faz |
+| --- | --- |
+| `docker compose ps` | Mostra o estado do banco (deve estar `healthy`) |
+| `docker compose down` | Para o banco e mantém os dados |
+| `docker compose down -v` | Para o banco e **apaga** os dados |
+
+Se a porta 5432 já estiver ocupada, troque o mapeamento em `docker-compose.yml` (por exemplo `5433:5432`) e ajuste a porta no `DB_URL`.
+
+## Estrutura do repositório
+
+```
+chama-o-dev/
+├── .github/workflows/   CI: build e testes a cada push e pull request
+├── docs/                documentação, telas e identidade visual
+├── src/main/java/...    código, organizado por módulo e camadas
+├── src/test/java/...    testes
+├── docker-compose.yml   PostgreSQL para desenvolvimento
+└── .env.example         modelo das variáveis (sem valores)
+```
 
 ## Documentação
 
@@ -279,7 +316,7 @@ Tudo o que define o projeto está em [`docs/`](docs/).
 
 - [x] Documentação, regras de negócio, modelo de domínio e arquitetura
 - [x] Identidade visual e design das telas
-- [ ] Fundação do backend (banco, migrações, erros, testes de arquitetura, CI)
+- [x] Fundação do backend (banco com Flyway, tratamento de erros, testes de arquitetura e CI)
 - [ ] Módulos `user`, `ticket`, `github`, `authentication`, `progress` e `profile`
 - [ ] Primeiro chamado e piloto de 9 chamados
 - [ ] Front-end e publicação (Vercel e Railway)
