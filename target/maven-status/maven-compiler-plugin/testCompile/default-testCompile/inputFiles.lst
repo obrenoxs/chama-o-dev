@@ -1,0 +1,6 @@
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/ArchitectureTest.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/DatabaseIntegrationTest.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/IntegrationTestBase.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/TestChamaodevApplication.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/TestcontainersConfiguration.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/shared/exception/GlobalExceptionHandlerTest.java
