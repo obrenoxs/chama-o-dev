@@ -25,6 +25,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ErrorResponse body = ErrorResponse.of(ex.getStatus(), ex.getCode(), ex.getMessage(), path(request));
         return ResponseEntity.status(ex.getStatus()).body(body);
     }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, WebRequest request) {
         log.error("Unexpected error on {}", path(request), ex);
