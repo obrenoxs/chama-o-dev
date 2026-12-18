@@ -1,5 +1,7 @@
 package io.github.obrenoxs.chamaodev.ticket.dto;
 
+import org.springframework.data.domain.Page;
+
 import java.util.List;
 
 public record PageResponse<T>(
@@ -8,4 +10,15 @@ public record PageResponse<T>(
         int size,
         long totalElements,
         int totalPages
-) {}
+) {
+
+    public static <T> PageResponse<T> from(Page<T> pageData) {
+        return new PageResponse<>(
+                pageData.getContent(),
+                pageData.getNumber(),
+                pageData.getSize(),
+                pageData.getTotalElements(),
+                pageData.getTotalPages()
+        );
+    }
+}
