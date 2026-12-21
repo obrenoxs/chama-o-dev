@@ -10,3 +10,9 @@
 /dataSources.local.xml
 # Segredos
 .env
+
+# Maven e IDE
+target/
+HELP.md
+.idea/
+*.iml
