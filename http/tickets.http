@@ -1,0 +1,35 @@
+### Listar chamados fáceis
+GET {{host}}/api/tickets?difficulty=EASY
+Accept: application/json
+
+### Listar apenas bugs fáceis
+GET {{host}}/api/tickets?difficulty=EASY&type=BUG
+Accept: application/json
+
+### Listar com paginação (página 1, 2 por página)
+GET {{host}}/api/tickets?difficulty=HARD&page=1&size=2
+Accept: application/json
+
+### Detalhe de um chamado
+GET {{host}}/api/tickets/7
+Accept: application/json
+
+### Erro 404: chamado desativado
+GET {{host}}/api/tickets/10
+Accept: application/json
+
+### Erro 404: chamado inexistente
+GET {{host}}/api/tickets/9999
+Accept: application/json
+
+### Erro 400: sem difficulty
+GET {{host}}/api/tickets
+Accept: application/json
+
+### Erro 400: difficulty inválido
+GET {{host}}/api/tickets?difficulty=XYZ
+Accept: application/json
+
+### Erro 400: size acima do limite
+GET {{host}}/api/tickets?difficulty=EASY&size=51
+Accept: application/json
