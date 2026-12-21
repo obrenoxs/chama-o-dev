@@ -4,3 +4,6 @@
 /home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/TestChamaodevApplication.java
 /home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/TestcontainersConfiguration.java
 /home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/shared/exception/GlobalExceptionHandlerTest.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/user/service/UserServiceTest.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/user/service/UserUpsertIntegrationTest.java
+/home/usuario/projetos-programacao/chama-o-dev/src/test/java/io/github/obrenoxs/chamaodev/user/service/UserWriterTest.java
