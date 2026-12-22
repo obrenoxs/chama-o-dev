@@ -13,13 +13,13 @@ Cada chamado é um repositório independente, com empresa fictícia e código pr
 | Nível e tags | Stack técnica e forma de rodar |
 | Tamanho do código (dentro da faixa do nível) | Workflow de CI |
 
-## 2. Stack fixa (proposta, a confirmar no piloto)
+## 2. Stack fixa (confirmada no chamado 001)
 
 - Java 25 (LTS)
-- Spring Boot em uma versão compatível com Java 25 (a versão exata é definida no primeiro chamado piloto e repetida nos demais)
+- Spring Boot **4.2.0** (versão definida no chamado 001 e repetida nos demais)
 - Maven
 - Spring Data JPA + **H2 em memória** (D-11)
-- JUnit 5 + Mockito (RestAssured ou MockMvc quando o chamado exigir teste de API)
+- JUnit e Mockito, nas versões que vêm no `spring-boot-starter-test` (RestAssured ou MockMvc só quando o chamado exigir teste de API)
 - Arquitetura em camadas (controller, service, repository)
 
 Em H2, o banco é recriado a cada execução. Dados iniciais vêm de `data.sql` ou de um `CommandLineRunner`.
@@ -67,11 +67,13 @@ titulo: Estorno de pedido não devolve o estoque
 descricao-curta: Pedidos cancelados deixam o estoque incorreto.
 tipo: BUG            # FEATURE | BUG
 nivel: FACIL         # FACIL | MEDIO | DIFICIL
-tags: [jpa, transacao, testes]
+tags: [jpa, transacoes, testes-de-integracao]
 java: 25
 tempo-estimado-horas: 2
 empresa: Mercadinho Rápido
 ```
+
+As `tags` vêm sempre da lista oficial (seção 12), com 2 a 4 itens.
 
 ### 5.2 `README.md` (porta de entrada)
 
@@ -123,13 +125,17 @@ Todo chamado parte de um sistema que **já funciona**, com um problema pontual.
 
 Regras para quem cria o chamado:
 - O branch `main` contém **apenas o estado inicial**, nunca a solução.
-- A solução de referência fica em um repositório privado de mantenedores, para comparar e revisar a qualidade do chamado.
+- A solução de referência fica em um repositório privado de mantenedores, para comparar e revisar a qualidade do chamado. No Chama o Dev, ele se chama `chamados-solucoes`, fica na mesma organização dos chamados e tem **uma pasta por chamado**. A solução é guardada como uma cópia do projeto com a correção aplicada (a partir de um patch), nunca no repositório público.
 - O código inicial compila e o app sobe com `./mvnw spring-boot:run`.
 - Em um BUG, **só** o teste do bug falha. Nenhum outro teste pode estar quebrado.
+- O teste de um BUG reproduz o cenário como ele acontece de verdade. Recursos de teste que mudam o comportamento do ambiente podem esconder o defeito, e então o teste deixa de falhar. Antes de publicar, confirme que ele falha de fato.
+- O histórico de commits do chamado é **neutro**. As mensagens descrevem a estrutura (`chore:`, `test:`, `docs:`, `ci:`) e nunca mencionam correção, defeito ou bug. O defeito já nasce junto com o código inicial, e não num commit próprio.
 
 ## 7. CI
 
 Um único workflow idêntico em todos os chamados (`.github/workflows/ci.yml`): roda `./mvnw -B test` a cada push no branch principal. A plataforma lê o resultado pela API do GitHub e exibe o selo informativo (D-03).
+
+Observado no chamado 001: ao criar um repositório a partir do template, o CI da cópia **dispara sozinho** logo após a criação. Num BUG, essa primeira execução já fica vermelha, que é o resultado esperado antes da correção.
 
 ## 8. Faixas de tamanho por nível (ponto de partida, a calibrar no piloto)
 
@@ -146,18 +152,19 @@ Estas faixas **não são definitivas**. Elas serão ajustadas comparando os 9 ch
 - [ ] O repositório clona e roda em menos de 5 minutos, sem instalar nada além do JDK.
 - [ ] `./mvnw test` mostra o resultado esperado (BUG: só o teste do bug falha; FEATURE: tudo passa).
 - [ ] O `TICKET.md` tem critérios de aceite numerados e verificáveis.
-- [ ] A solução de referência resolve o chamado e passa em todos os testes.
+- [ ] A solução de referência resolve o chamado: aplicada sobre uma cópia do projeto, **todos** os testes passam.
 - [ ] O `main` não contém pistas da solução (comentários, nomes de método, histórico de commits).
 - [ ] `chamado.yml` está completo e válido.
 - [ ] README, EMPRESA, ARQUITETURA, CONVENCOES e pelo menos um ADR existem.
 - [ ] O repositório está marcado como **Template repository** nas configurações do GitHub.
+- [ ] O `mvnw` continua executável no Git (`git ls-files -s mvnw` mostra `100755`). No Windows ele pode perder o bit e aparecer como modificado, e essa mudança não deve ser commitada.
+- [ ] Teste de usuário feito: uma cópia criada pelo "Use this template" clona, roda `./mvnw test` com o resultado esperado e dispara o CI.
 - [ ] O chamado é único: não repete empresa nem problema de outro chamado.
 
 ## 10. Em aberto
 
 - Revisão da lista de tags depois do piloto (tags que ninguém usa saem, as que faltam entram).
 - Formato exato da seção de dicas do ticket.
-- Versão exata do Spring Boot (definida no piloto, desde que compatível com Java 25).
 
 ## 11. Decidido: testes em chamados de FEATURE
 
@@ -187,3 +194,4 @@ Cada chamado recebe de 2 a 4 tags, sempre em minúsculas e com hífen. A lista a
 | 2026-12-08 | Versão inicial |
 | 2026-12-08 | Java 25 como padrão; testes de FEATURE escritos pelo usuário |
 | 2026-12-08 | Lista inicial de tags do MVP (seção 12) |
+| 2026-12-21 | Ajustes após o chamado 001: tags do exemplo do `chamado.yml`, stack confirmada (Spring Boot 4.2.0), regras de histórico neutro e de repositório de soluções, e novos itens no checklist (`mvnw` executável e teste de usuário) |
