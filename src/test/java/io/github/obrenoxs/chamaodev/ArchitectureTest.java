@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -63,6 +64,41 @@ class ArchitectureTest {
     void controllersShouldNotDependOnEntities() {
         noClasses().that().resideInAPackage("..controller..")
                 .should().dependOnClassesThat().areAnnotatedWith(Entity.class)
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    void otherModulesShouldOnlyUseGitHubPublicApi() {
+        noClasses().that().resideOutsideOfPackage(BASE + ".github..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(BASE + ".github.client..", BASE + ".github.config..")
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    void githubClientShouldOnlyBeUsedByTheGitHubService() {
+        classes().that().resideInAPackage(BASE + ".github.client..")
+                .should().onlyBeAccessed()
+                .byAnyPackage(BASE + ".github.client..", BASE + ".github.service..")
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    void githubDtosAndExceptionsShouldNotDependOnTheRestOfTheModule() {
+        noClasses().that().resideInAnyPackage(BASE + ".github.dto..", BASE + ".github.exception..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(BASE + ".github.client..", BASE + ".github.config..", BASE + ".github.service..")
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    void githubExceptionsShouldNotDependOnDtos() {
+        noClasses().that().resideInAPackage(BASE + ".github.exception..")
+                .should().dependOnClassesThat().resideInAPackage(BASE + ".github.dto..")
                 .allowEmptyShould(true)
                 .check(classes);
     }
