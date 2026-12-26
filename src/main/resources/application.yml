@@ -21,6 +21,15 @@ github:
     read-timeout: 5s
     workflow-file: ci.yml
 
+app:
+  security:
+    issuer: chama-o-dev
+    jwt-secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 14d
+  frontend:
+    redirect-url: http://localhost:5173/auth/callback
+
 ---
 spring:
   config:

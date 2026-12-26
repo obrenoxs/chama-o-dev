@@ -2,3 +2,7 @@ logging:
   level:
     org.testcontainers: warn
     com.github.dockerjava: warn
+
+app:
+  security:
+    jwt-secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtZG8tbm90LXVzZS1pbi1wcm9kdWN0aW9uLTEyMzQ1Njc4
