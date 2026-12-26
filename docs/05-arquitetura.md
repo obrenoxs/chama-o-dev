@@ -73,9 +73,12 @@ dev.chamaodev
 │   └── entity           RefreshToken
 │
 └── github               (integração externa)
-    ├── client           chamadas à API do GitHub
+    ├── client           GitHubClient (chamadas à API do GitHub)
+    ├── config           GitHubApiProperties, GitHubClientConfig
     ├── service          GitHubService
-    └── dto
+    ├── dto              GitHubRepositoryRef, GitHubRepositoryInfo, GitHubWorkflowRun
+    └── exception        InvalidRepositoryUrlException, RepositoryNotFoundException,
+                         GitHubUnavailableException
 ```
 
 ### O que cada módulo faz
@@ -519,8 +522,10 @@ O módulo `github` **não conhece o domínio** (A-05): ele devolve fatos, e o `p
 | Classe | Módulo | Responsabilidade |
 |---|---|---|
 | `GitHubRepositoryRef` | `github.dto` | Valor com `owner` e `repo`. Faz o *parse* do link e recusa formatos inválidos |
-| `GitHubRepositoryInfo` | `github.dto` | Fatos do repositório: `fullName`, `isPrivate`, `defaultBranch`, `templateFullName` (pode ser nulo) |
+| `GitHubRepositoryInfo` | `github.dto` | Fatos do repositório: `fullName`, `isPrivate`, `defaultBranch`, `isTemplate` e `templateFullName` (nulo quando o repositório não foi gerado de um template) |
 | `GitHubWorkflowRun` | `github.dto` | Fatos do último run: `status` e `conclusion` (texto cru do GitHub) |
+| `GitHubApiProperties` | `github.config` | Propriedades `github.api.*` tipadas e validadas. O `toString()` nunca imprime o token |
+| `GitHubClientConfig` | `github.config` | Cria o `RestClient` do módulo: URL base, timeouts e cabeçalhos fixos. Só envia `Authorization` se houver token |
 | `GitHubClient` | `github.client` | Faz as chamadas HTTP com `RestClient`. Traduz erros de rede em exceções técnicas |
 | `GitHubService` | `github.service` | API do módulo: `getRepository(ref)` e `getLatestCompletedRun(ref, branch)` |
 
@@ -531,6 +536,19 @@ Exceções técnicas do módulo `github`:
 | `InvalidRepositoryUrlException` | O link não segue o formato |
 | `RepositoryNotFoundException` | O GitHub respondeu 404 |
 | `GitHubUnavailableException` | Timeout, erro 5xx, limite de requisições esgotado ou falha de rede |
+
+Como o `GitHubClient` traduz as respostas do GitHub:
+
+| Resposta | Resultado |
+|---|---|
+| 200 | Fatos crus (DTOs do módulo) |
+| 404 ao consultar o repositório | `RepositoryNotFoundException` |
+| Redirecionamento (301) | `RepositoryNotFoundException`. O client **não segue** redirecionamentos, para nunca sair de `api.github.com` |
+| 403 ou 429 com `X-RateLimit-Remaining: 0` | `GitHubUnavailableException` (limite esgotado) |
+| 403 sem limite esgotado, 401, 422 e outros 4xx, 5xx | `GitHubUnavailableException`. O 401 (token inválido) gera um log de erro, sem o token |
+| Timeout ou falha de rede | `GitHubUnavailableException`, com a causa original |
+| CI: lista de execuções vazia | `Optional.empty()`. Não é erro: o aluno ainda não rodou o CI |
+| CI: 404 (workflow inexistente) | `Optional.empty()` |
 
 O `progress` captura essas exceções e as converte nos códigos da API (`INVALID_REPOSITORY_URL`, `REPOSITORY_NOT_FOUND_OR_PRIVATE`, `GITHUB_UNAVAILABLE`). O mapeamento do texto do GitHub para `CiStatus` também é feito no `progress`, porque `CiStatus` pertence a ele.
 
@@ -589,10 +607,12 @@ Configuração do módulo (`application.yml`):
 | Propriedade | Valor padrão |
 |---|---|
 | `github.api.base-url` | `https://api.github.com` |
-| `github.api.token` | `${GITHUB_API_TOKEN}` |
+| `github.api.token` | `${GITHUB_API_TOKEN:}` (vazio por padrão: sem token a chamada vai sem credencial, limitada a 60 por hora) |
 | `github.api.connect-timeout` | 3 s |
 | `github.api.read-timeout` | 5 s |
-| `github.ci.workflow-file` | `ci.yml` |
+| `github.api.workflow-file` | `ci.yml` |
+
+A versão da API é fixada no cabeçalho `X-GitHub-Api-Version: 2022-11-28`. Existe uma versão mais nova (`2026-03-10`), que fica para uma atualização futura, depois de ler a lista de mudanças incompatíveis.
 
 Sem tentativas automáticas (*retry*) no MVP: se falhar, o usuário tenta de novo (RN-24).
 
@@ -609,14 +629,34 @@ Sem tentativas automáticas (*retry*) no MVP: se falhar, o usuário tenta de nov
 | A-32 | Rota `POST /api/me/tickets/{ticketId}/ci/refresh` com intervalo mínimo de 1 minuto (RN-41) |
 | A-33 | Credencial do servidor: PAT fine-grained só leitura em repositórios públicos; GitHub App depois |
 | A-34 | Sem retry automático no MVP; timeouts de 3 s (conexão) e 5 s (leitura) |
+| A-35 | O `GitHubClient` não segue redirecionamentos; um 301 vale como repositório não encontrado |
+| A-36 | CI sem nenhuma execução (lista vazia ou workflow inexistente) é uma resposta válida (`Optional.empty()`), não um erro |
 
 ## 31. Em aberto (Parte 4)
 
-- Se o PAT funciona sem permissões extras para ler `actions/runs` de repositórios públicos (validar no piloto, com o primeiro chamado).
-- Se o repositório de template for **renomeado ou transferido**, o `full_name` muda e a comparação da RN-22 falha. Alternativa: comparar pelo **id** do repositório de template, guardado no `Ticket`. A decidir se vale o campo extra.
+- Se o repositório de template for **renomeado ou transferido**, o `full_name` muda e a comparação da RN-22 falha. Alternativa: comparar pelo **id** do repositório de template, guardado no `Ticket`. A resposta da API traz também `template_repository.id`, então a comparação por id é viável. A decidir se vale o campo extra.
 - Se vale ganhar um selo `RUNNING` ("CI em andamento"), em vez de usar `UNAVAILABLE` para esse caso.
 - Atualização automática periódica do selo (tarefa agendada), em vez de só sob demanda.
 - Trocar o PAT por um GitHub App antes de abrir para outros usuários.
+
+## 32. Validação com a API real (2026-12-26)
+
+Teste manual contra o GitHub, com o chamado 001 publicado, um token fine-grained somente leitura de repositórios públicos e uma cópia gerada a partir do template (apagada depois do teste).
+
+| Consulta | Resultado |
+|---|---|
+| Repositório do template (`chamaodev-chamados/chamado-001-estorno-de-pedido`) | `is_template: true`, `default_branch: main`, `private: false`, **sem** `template_repository` |
+| Cópia gerada do template | `is_template: false`, `default_branch: main`, `template_repository.full_name` igual ao do template (e `template_repository.id` presente) |
+| Último run concluído do `ci.yml` na cópia, com o token | Funciona: `total_count: 1`, `status: completed`, `conclusion: failure` (o CI vermelho do BUG, como esperado). O CI rodou sozinho na criação da cópia |
+| Limite de requisições com o token | `X-RateLimit-Limit: 5000` |
+| Limite sem token | Não medido. Vale o valor documentado pelo GitHub (60 por hora) |
+| Repositório privado de soluções, com o token | `404 Not Found`: o token **não enxerga** o repositório privado |
+
+Conclusões:
+
+- O PAT fine-grained, sem nenhuma permissão extra, lê `actions/runs` de repositórios públicos. Fica resolvida a dúvida que estava em aberto na Parte 4.
+- Os campos usados pelo módulo (`full_name`, `private`, `default_branch`, `is_template`, `template_repository.full_name`, `workflow_runs[].status` e `conclusion`) existem com os nomes esperados.
+- O princípio do menor privilégio foi verificado na prática: o token da plataforma não acessa o repositório privado de soluções.
 
 ## Histórico
 
@@ -628,3 +668,4 @@ Sem tentativas automáticas (*retry*) no MVP: se falhar, o usuário tenta de nov
 | 2026-12-08 | Parte 3: fluxo do login com GitHub (rascunho com sessão em cookie) |
 | 2026-12-09 | Parte 3 reescrita: JWT + refresh token no lugar da sessão (A-18 a A-25). Ajustes nas seções 2, 7.3, 9, 11 e 13 |
 | 2026-12-09 | Parte 4: integração com a API do GitHub (seções 23 a 31). Endpoint de atualização do selo, código 429 e ajustes de front-end |
+| 2026-12-26 | Módulo `github` implementado: pacotes `config` e `exception`, campo `isTemplate`, propriedade `github.api.workflow-file`, tradução de respostas (A-35, A-36) e validação com a API real (seção 32) |
