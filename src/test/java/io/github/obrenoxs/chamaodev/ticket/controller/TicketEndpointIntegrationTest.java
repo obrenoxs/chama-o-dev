@@ -90,6 +90,6 @@ class TicketEndpointsIntegrationTest extends IntegrationTestBase {
     @Test
     void shouldKeepOtherRoutesClosedForNow() throws Exception {
         mockMvc.perform(get("/api/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 }
