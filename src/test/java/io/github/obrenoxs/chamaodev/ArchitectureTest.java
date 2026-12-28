@@ -53,6 +53,15 @@ class ArchitectureTest {
     }
 
     @Test
+    void authenticationShouldOnlyDependOnUser() {
+        noClasses().that().resideInAPackage(BASE + ".authentication..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(BASE + ".ticket..", BASE + ".progress..", BASE + ".profile..", BASE + ".github..")
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
     void controllersShouldNotAccessRepositories() {
         noClasses().that().resideInAPackage("..controller..")
                 .should().dependOnClassesThat().resideInAPackage("..repository..")
