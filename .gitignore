@@ -16,3 +16,7 @@ target/
 HELP.md
 .idea/
 *.iml
+
+# Claude Code
+.claude/settings.local.json
+.claude/relatorios/
