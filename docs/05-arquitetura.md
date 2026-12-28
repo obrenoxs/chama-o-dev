@@ -269,7 +269,7 @@ As listagens usam o mesmo formato:
 
 `DELETE /api/me` precisa apagar o `User` e todos os `UserTicket` dele. Mas `progress` depende de `user`, então `user` não pode chamar `progress` (isso seria um ciclo).
 
-Solução: as chaves estrangeiras de `user_ticket` e de `refresh_token` para `user` são criadas com **exclusão em cascata** no banco (`ON DELETE CASCADE`). O `UserService` apaga só o usuário, e o PostgreSQL remove os registros de progresso e os refresh tokens junto. Isso mantém as dependências do documento (seção 3) intactas.
+Solução: as chaves estrangeiras de `user_ticket` e de `refresh_token` para `app_user` (tabela do `User`) são criadas com **exclusão em cascata** no banco (`ON DELETE CASCADE`). O `UserService` apaga só o usuário, e o PostgreSQL remove os registros de progresso e os refresh tokens junto. Isso mantém as dependências do documento (seção 3) intactas.
 
 ## 12. Decisões da Parte 2
 
@@ -342,23 +342,42 @@ Tabela técnica `refresh_token` (não é entidade de domínio):
 | Campo | Observação |
 |---|---|
 | `id` | Identificador interno |
-| `user_id` | FK para `user` com `ON DELETE CASCADE` |
+| `user_id` | FK para `app_user` com `ON DELETE CASCADE` |
 | `token_hash` | SHA-256 do token, único |
 | `created_at` | |
 | `expires_at` | Criação mais 14 dias |
 | `revoked_at` | Nulo enquanto o token estiver ativo |
 
+**Propriedades da autenticação** (`application.yml`):
+
+| Propriedade | Valor | Observação |
+|---|---|---|
+| `app.security.issuer` | `chama-o-dev` | Claim `iss` do JWT |
+| `app.security.jwt-secret` | `${JWT_SECRET}` | Base64, mínimo de 32 bytes. Sem valor padrão: sem ela a aplicação não sobe |
+| `app.security.access-token-ttl` / `refresh-token-ttl` | `15m` / `14d` | |
+| `app.security.cookie-secure` | `true` (padrão) | Flag `Secure` do cookie. `false` só no perfil `dev` e nos testes |
+| `app.frontend.redirect-url` | `http://localhost:5173/auth/callback` | Destino depois do login (e do login que falha, com `?error=login_failed`) |
+| `spring.security.oauth2.client.registration.github` | `${GITHUB_CLIENT_ID}`, `${GITHUB_CLIENT_SECRET}`, escopo `read:user` | Sem valor padrão |
+
 ## 16. As peças no Spring
 
 | Peça | Módulo | O que faz |
 |---|---|---|
-| `SecurityConfig` | `shared.config` | Liga `oauth2Login()` e `oauth2ResourceServer` com JWT, define as rotas públicas, a API sem sessão e o 401 em JSON |
-| `GitHubOAuth2UserService` | `authentication.service` | Chamado pelo Spring depois que o GitHub devolve os dados. Extrai `id`, `login`, `name` e `avatar_url` |
-| `OAuth2LoginSuccessHandler` | `authentication.service` | Ao fim do login: chama `UserService.upsert`, gera o refresh token, grava o cookie, invalida a sessão temporária e redireciona |
-| `JwtService` | `authentication.service` | Gera o access token e fornece o decodificador usado para validá-lo |
-| `RefreshTokenService` | `authentication.service` | Gera, rotaciona, revoga e valida refresh tokens (faz o hash) |
-| `RefreshToken` e `RefreshTokenRepository` | `authentication` | Persistência dos refresh tokens |
+| `SecurityConfig` | `shared.config` | Duas cadeias de filtros (seção 18): a da API (JWT, sem sessão, 401 em JSON) e a do login (`oauth2Login`). **Não importa classes de `authentication`**: recebe os beans pelos tipos do Spring Security |
+| `JsonSecurityErrorHandler` | `shared.security` | Escreve os 401 (`INVALID_TOKEN`, `TOKEN_EXPIRED`) e o 403 (`FORBIDDEN`) no formato de erro da API |
+| `AuthenticatedUser` | `shared.security` | Principal (`id`, `username`) entregue por `@AuthenticationPrincipal`. Fica em `shared` para `user` e `progress` o usarem sem depender de `authentication` |
+| `GitHubOAuth2UserService` | `authentication.service` | Chamado pelo Spring depois que o GitHub devolve os dados. Valida `id` e `login`, extrai `name` e `avatar_url` e chama `UserService.upsert` |
+| `GitHubLoginUser` | `authentication.service` | Principal do login: carrega o `User` interno até o handler de sucesso |
+| `OAuth2LoginSuccessHandler` | `authentication.service` | Ao fim do login: gera o refresh token, grava o cookie, invalida a sessão temporária e redireciona |
+| `OAuth2LoginFailureHandler` | `authentication.service` | Login negado ou inválido: redireciona ao front com `?error=login_failed`, sem cookie e sem detalhes |
+| `JwtService` | `authentication.service` | Gera o access token e fornece o decodificador (exposto como bean `JwtDecoder`) |
+| `AuthenticatedUserJwtConverter` | `authentication.service` | Transforma o JWT em `AuthenticatedUser` (`sub` vira o id); `sub` ou `username` inválidos viram 401 |
+| `RefreshTokenService` | `authentication.service` | Gera, rotaciona (devolve `Optional`, sem lançar exceção, para o `revokeAllByUserId` não ser desfeito), revoga e apaga os expirados |
+| `RefreshTokenCookies` | `authentication.service` | Único lugar que monta e apaga o cookie `refresh_token` |
+| `RefreshTokenPurgeJob` | `authentication.service` | `@Scheduled` diário (03:00 UTC) que apaga só os refresh tokens vencidos |
+| `RefreshToken` e `RefreshTokenRepository` | `authentication` | Persistência dos refresh tokens (`revokeIfActive` é um UPDATE condicional atômico) |
 | `AuthController` | `authentication.controller` | `POST /api/auth/refresh` e `POST /api/auth/logout` |
+| `UserController` | `user.controller` | `GET /api/me` |
 | `UserService.upsert(...)` | `user.service` | Cria o `User` no primeiro login ou atualiza `username`, `name` e `avatarUrl` |
 
 Dependência: `authentication → user` (já prevista na seção 3). Nos controllers de `/api/me`, o usuário logado chega por `@AuthenticationPrincipal`, extraído do `sub` do JWT. Nenhuma rota recebe id de usuário na URL (A-10).
@@ -385,10 +404,15 @@ Dependência: `authentication → user` (já prevista na seção 3). Nos control
 | Rotas | Acesso |
 |---|---|
 | `GET /api/tickets/**`, `GET /api/profiles/**` | Público |
-| `/oauth2/**`, `/login/**` | Público (fazem parte do login) |
-| `/api/auth/refresh`, `/api/auth/logout` | Público, mas exigem o cookie do refresh token |
+| `/oauth2/**`, `/login/**`, `/error`, `GET /actuator/health` | Público (login e verificação de saúde) |
+| `POST /api/auth/refresh`, `POST /api/auth/logout` | Público, mas exigem o cookie do refresh token. O cabeçalho `Authorization` é **ignorado** nessas duas rotas |
 | `/api/me/**` | Exige access token válido |
-| `/api/admin/**` | Exige mantenedor (a definir, ver seção 22) |
+| `/api/admin/**` | **Negado a todos** até definirmos os mantenedores (ver seção 22) |
+| Qualquer outra rota fora de `/api` | Negada; sem login, responde 404 (nunca redireciona) |
+
+**Duas cadeias de filtros.** A cadeia da API (`/api/**`) é sem sessão, sem CSRF e valida o JWT. A cadeia do login (todo o resto) usa `oauth2Login` e só guarda uma sessão temporária durante o login. A página de login que o Spring geraria foi desativada: `/login` não existe.
+
+**Por que o `Authorization` é ignorado em `refresh` e `logout`:** o Spring valida qualquer `Bearer` que chegue, mesmo em rota pública. Sem essa exceção, um access token vencido derrubaria o `refresh`, que é justamente a chamada que o cliente faz quando o token vence.
 
 Duas configurações que **não** são o padrão do Spring e precisam ser feitas de propósito:
 - **Sem redirecionamento para tela de login.** Quem chega sem token válido recebe **401 em JSON** (`INVALID_TOKEN` ou `TOKEN_EXPIRED`), nunca um redirecionamento.
@@ -450,16 +474,25 @@ Se dois logins do mesmo usuário chegarem juntos no primeiro acesso, os dois pod
 | A-23 | Dois OAuth Apps (desenvolvimento e produção), chaves em variáveis de ambiente |
 | A-24 | Criação do usuário protegida pela unicidade de `githubId` no banco |
 | A-25 | CSRF desligado em `/api/**` (autenticação por cabeçalho); endpoints de cookie só aceitam `POST` |
+| A-37 | `SecurityConfig` com duas cadeias de filtros (API sem sessão; login com sessão temporária) |
+| A-38 | `SecurityConfig` (em `shared`) não importa classes de `authentication`: recebe os beans pelos tipos do Spring Security, o que evita o ciclo `shared` ↔ `authentication`. `AuthenticatedUser` fica em `shared.security` |
+| A-39 | `app.security.cookie-secure` tem padrão `true`; só o perfil `dev` e os testes usam `false` |
+| A-40 | `Authorization` ignorado em `/api/auth/refresh` e `/api/auth/logout` |
+| A-41 | Login que falha redireciona ao front com `?error=login_failed`, sem cookie e sem detalhes |
+| A-42 | `/api/admin/**` negado a todos até definirmos os mantenedores; `GET /actuator/health` público |
+| A-43 | A limpeza diária apaga só refresh tokens vencidos; os revogados ainda válidos ficam para detectar reuso (A-21) |
+| A-44 | `RefreshTokenService.rotate` devolve `Optional` em vez de lançar exceção, para a revogação geral não ser desfeita pelo rollback |
+| A-45 | Não haverá página de desenvolvimento para obter o access token: o front-end entra em seguida e resolve isso |
 
 ## 22. Em aberto (Parte 3)
 
-- **Primeiro access token em desenvolvimento:** o front-end (que entra no MVP, D-15) chama `POST /api/auth/refresh` ao carregar. Para testar a API sozinha no Postman, pode-se copiar o token pelo front-end ou por uma página de apoio só do perfil de desenvolvimento.
-- Para onde o usuário é redirecionado depois do login (URL do front-end, em configuração, ex.: `/auth/callback`).
-- Validar o JWT com o suporte de *resource server* do Spring (recomendado, menos código) ou com um filtro próprio.
-- Limpeza periódica de refresh tokens expirados (tarefa agendada).
-- **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site.
-- Como identificar mantenedores em `/api/admin/**` (proposta: lista de `githubId` na configuração, refletida em uma claim do JWT).
+Resolvidos na implementação: validar o JWT com o suporte de *resource server* do Spring; URL de redirecionamento depois do login (`app.frontend.redirect-url`); limpeza periódica de refresh tokens expirados; primeiro access token em desenvolvimento (sem página de apoio, A-45).
+
+- **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site. **CORS ainda não foi configurado.**
+- Como identificar mantenedores em `/api/admin/**` (proposta: lista de `githubId` na configuração, refletida em uma claim do JWT). Enquanto isso, a rota fica negada.
+- **Conta apagada com access token ainda válido:** `GET /api/me` responde 404 `USER_NOT_FOUND` até o token expirar (no máximo 15 minutos). Decidir se deve ser 401.
 - HS256 (uma só aplicação) ou RS256 (se outros serviços precisarem verificar o token), quando houver mais de um serviço.
+- O job de limpeza assume uma só instância da aplicação. Com várias, o `DELETE` é idempotente (só repete o trabalho); um lock só seria necessário se isso virasse problema.
 
 ## 23. Parte 4: Integração com a API do GitHub
 
@@ -668,4 +701,5 @@ Conclusões:
 | 2026-12-08 | Parte 3: fluxo do login com GitHub (rascunho com sessão em cookie) |
 | 2026-12-09 | Parte 3 reescrita: JWT + refresh token no lugar da sessão (A-18 a A-25). Ajustes nas seções 2, 7.3, 9, 11 e 13 |
 | 2026-12-09 | Parte 4: integração com a API do GitHub (seções 23 a 31). Endpoint de atualização do selo, código 429 e ajustes de front-end |
+| 2026-12-28 | Parte 3 implementada (módulo `authentication`): propriedades, peças no Spring, duas cadeias de segurança, rotas, decisões A-37 a A-45 e seção 22 atualizada. FK de `refresh_token` aponta para `app_user` |
 | 2026-12-26 | Módulo `github` implementado: pacotes `config` e `exception`, campo `isTemplate`, propriedade `github.api.workflow-file`, tradução de respostas (A-35, A-36) e validação com a API real (seção 32) |
