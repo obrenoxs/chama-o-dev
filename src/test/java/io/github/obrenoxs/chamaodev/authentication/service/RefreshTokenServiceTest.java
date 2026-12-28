@@ -204,6 +204,16 @@ class RefreshTokenServiceTest {
         verify(repository, never()).revokeAllByUserId(anyLong(), any());
     }
 
+    @Test
+    void purgeExpired_shouldDeleteTokensExpiredUpToNow() {
+        when(repository.deleteExpired(now)).thenReturn(3);
+
+        assertThat(service.purgeExpired()).isEqualTo(3);
+
+        verify(repository).deleteExpired(now);
+        verifyNoMoreInteractions(repository);
+    }
+
     private RefreshToken storedToken(Instant expiresAt) {
         RefreshToken token = new RefreshToken(user, TokenHashes.sha256(RAW_TOKEN), expiresAt);
         ReflectionTestUtils.setField(token, "id", 7L);

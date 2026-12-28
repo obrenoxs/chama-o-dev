@@ -189,6 +189,33 @@ class RefreshTokenIntegrationTest extends IntegrationTestBase {
         assertThat(remaining).isZero();
     }
 
+    @Test
+    void purgeExpired_shouldDeleteOnlyExpiredTokens() {
+        User user = createUser(GITHUB_ID_A);
+        insertToken(user.getId(), "expired-one", Instant.now().minusSeconds(3600));
+        insertToken(user.getId(), "expired-two", Instant.now().minusSeconds(1));
+        IssuedToken active = service.issue(user);
+        IssuedToken revokedButValid = service.issue(user);
+        service.revoke(revokedButValid.value());
+
+        int deleted = service.purgeExpired();
+
+        assertThat(deleted).isEqualTo(2);
+        List<String> remaining = jdbc.queryForList(
+                "select token_hash from refresh_token where user_id = ?", String.class, user.getId());
+        assertThat(remaining).containsExactlyInAnyOrder(
+                TokenHashes.sha256(active.value()), TokenHashes.sha256(revokedButValid.value()));
+    }
+
+    @Test
+    void purgeExpired_shouldDoNothingWhenNothingHasExpired() {
+        User user = createUser(GITHUB_ID_A);
+        service.issue(user);
+
+        assertThat(service.purgeExpired()).isZero();
+        assertThat(activeCount(user.getId())).isEqualTo(1);
+    }
+
     private User createUser(long githubId) {
         return userService.upsert(githubId, "user-" + githubId, "User " + githubId, null);
     }

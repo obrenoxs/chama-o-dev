@@ -79,6 +79,13 @@ public class RefreshTokenService {
                 .ifPresent(token -> repository.revokeIfActive(token.getId(), clock.instant()));
     }
 
+    @Transactional
+    public int purgeExpired() {
+        int deleted = repository.deleteExpired(clock.instant());
+        log.info("Purged {} expired refresh tokens", deleted);
+        return deleted;
+    }
+
     private Optional<Rotation> reuseDetected(Long userId, Instant now) {
         int revoked = repository.revokeAllByUserId(userId, now);
         log.warn("Refresh token reuse detected for user {}; revoked {} active tokens", userId, revoked);
