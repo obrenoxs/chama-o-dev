@@ -4,6 +4,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
@@ -15,7 +16,8 @@ public record AppSecurityProperties(
         @NotBlank String issuer,
         @NotBlank String jwtSecret,
         @NotNull Duration accessTokenTtl,
-        @NotNull Duration refreshTokenTtl) {
+        @NotNull Duration refreshTokenTtl,
+        @DefaultValue("true") boolean cookieSecure) {
 
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -37,6 +39,7 @@ public record AppSecurityProperties(
         return "AppSecurityProperties[issuer=" + issuer
                 + ", jwtSecret=***"
                 + ", accessTokenTtl=" + accessTokenTtl
-                + ", refreshTokenTtl=" + refreshTokenTtl + "]";
+                + ", refreshTokenTtl=" + refreshTokenTtl
+                + ", cookieSecure=" + cookieSecure + "]";
     }
 }

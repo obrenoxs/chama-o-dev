@@ -103,7 +103,7 @@ class JwtServiceTest {
 
     private JwtService serviceWith(String secret, String issuer, Clock clock) {
         AppSecurityProperties properties =
-                new AppSecurityProperties(issuer, secret, ACCESS_TTL, Duration.ofDays(14));
+                new AppSecurityProperties(issuer, secret, ACCESS_TTL, Duration.ofDays(14), true);
         return new JwtService(properties, clock);
     }
 

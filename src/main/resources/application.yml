@@ -27,6 +27,7 @@ app:
     jwt-secret: ${JWT_SECRET}
     access-token-ttl: 15m
     refresh-token-ttl: 14d
+    cookie-secure: true
   frontend:
     redirect-url: http://localhost:5173/auth/callback
 
@@ -42,3 +43,6 @@ spring:
     password: ${DB_PASSWORD}
   flyway:
     locations: classpath:db/migration,classpath:db/dev
+app:
+  security:
+    cookie-secure: false

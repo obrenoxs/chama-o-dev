@@ -41,7 +41,7 @@ class AppSecurityPropertiesTest {
     }
 
     private AppSecurityProperties propertiesWith(String secret) {
-        return new AppSecurityProperties("chama-o-dev", secret, Duration.ofMinutes(15), Duration.ofDays(14));
+        return new AppSecurityProperties("chama-o-dev", secret, Duration.ofMinutes(15), Duration.ofDays(14), true);
     }
 
     private String secretOfSize(int bytes) {

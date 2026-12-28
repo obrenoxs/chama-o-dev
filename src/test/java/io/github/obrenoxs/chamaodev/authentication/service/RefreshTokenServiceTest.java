@@ -49,7 +49,7 @@ class RefreshTokenServiceTest {
     @BeforeEach
     void setUp() {
         AppSecurityProperties properties = new AppSecurityProperties(
-                "chama-o-dev", "unused-in-this-test", Duration.ofMinutes(15), REFRESH_TTL);
+                "chama-o-dev", "unused-in-this-test", Duration.ofMinutes(15), REFRESH_TTL, true);
         service = new RefreshTokenService(repository, properties, Clock.fixed(now, ZoneOffset.UTC));
         user = new User(1001L, "breno", "Breno", null);
         ReflectionTestUtils.setField(user, "id", USER_ID);
