@@ -20,7 +20,7 @@ Monólito modular: `user`, `ticket`, `progress`, `profile`, `authentication`, `g
 - Antes de implementar, leia a seção relevante do doc 05 (login: seções 14 a 22; erros: seção 9; rotas: seções 7 e 18).
 
 ## Convenções de código
-- Código, nomes de classes e commits em **inglês**. Documentação e relatórios em **português**.
+- Código, nomes de classes, commits e título do Pull Request em **inglês**. Documentação, relatórios e **descrição do Pull Request** em **português**.
 - DTOs terminam em `Request` ou `Response`.
 - Entidades: construtor `protected` vazio para o JPA, sem setters, mudança de estado por métodos com nome de regra, datas em `Instant`.
 - Poucos comentários, só os necessários.
@@ -46,7 +46,7 @@ Migrações Flyway em `src/main/resources/db/migration` (`V<n>__descricao.sql`).
 - Uma branch por fase (`feat/<modulo-da-fase>`), criada a partir da `main` atualizada. **Nunca** commite, force-push ou faça merge na `main`.
 - **Um commit por item do plano**, só quando o item inteiro está pronto e verde, com a mensagem exatamente como no plano (inglês, Conventional Commits).
 - Antes de commitar: `git status` e `git diff --staged`. Adicione arquivos pelo nome (nunca `git add -A` nem `git add .` às cegas) e confirme que nenhum segredo entrou.
-- Fim da fase: push da branch e Pull Request. **O merge é do Breno**, com "Create a merge commit", depois do CI verde.
+- Fim da fase: push da branch e Pull Request (título em inglês, descrição em português). **O merge é do Breno**, com "Create a merge commit", depois do CI verde.
 
 ## Como trabalhar com o Breno
 O plano das fases fica em `.claude/plano/` (o status verdadeiro vem do `git log`). Use `/implementar-item <número>` para cada item e `/fechar-fase <número>` no fim. Em itens marcados **[SENSÍVEL]**, apresente o plano e espere o OK antes de editar. Seja honesto sobre o que não conseguiu verificar. Se algo no plano parecer errado ou inseguro, diga antes de implementar.
