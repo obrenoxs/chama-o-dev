@@ -87,13 +87,13 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 | ID | Regra | Status |
 |---|---|---|
 | RN-39 | Datas e horas são armazenadas em UTC. | Definida |
-| RN-40 | O usuário pode solicitar a exclusão da conta. A exclusão é **definitiva**: apaga o `Usuario` e todos os seus `UsuarioChamado`, e o perfil público deixa de existir. Os chamados do catálogo não são afetados, pois não são dados pessoais. O fluxo exato (confirmação, prazo, backups) será definido antes de abrir a plataforma para outros usuários. | Definida (fluxo em aberto) |
+| RN-40 | O usuário pode excluir a conta. A exclusão é **imediata e definitiva**, sem prazo de espera: apaga o `Usuario`, todos os seus `UsuarioChamado` e suas sessões (refresh tokens), e o perfil público deixa de existir. Os chamados do catálogo não são afetados, pois não são dados pessoais. Para evitar exclusão acidental, o usuário confirma digitando o próprio username (sem diferenciar maiúsculas); sem a confirmação correta nada é apagado. O cookie da sessão não é limpo por essa rota: o front-end chama em seguida `POST /api/auth/logout` e, se não chamar, o próximo `refresh` falha com 401 e limpa o cookie. O access token já emitido continua válido por até 15 minutos, mas sem efeito. A plataforma guarda só dados públicos do GitHub (RN-04); a retenção de backups do banco será definida na hospedagem (fase 10) e registrada aqui. | Definida |
 
 ## 9. Resumo do que precisa de validação
 
 **A confirmar:** nenhuma.
 **Revogada:** RN-23.
-**Em aberto (decisão futura):** RN-38 e o fluxo exato da RN-40.
+**Em aberto (decisão futura):** RN-38 e a política de retenção de backups (fase 10).
 
 ## Histórico
 
@@ -104,3 +104,4 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 | 2026-12-08 | Regras validadas. RN-23 revogada (qualquer dono é aceito). RN-25 alterada: o link é editável e a edição atualiza a data de conclusão |
 | 2026-12-08 | RN-40 definida: exclusão de conta é definitiva (fluxo exato em aberto) |
 | 2026-12-09 | RN-41: atualização do selo sob demanda, com intervalo mínimo de 1 minuto |
+| 2026-12-28 | RN-40: fluxo definido (confirmação por username, exclusão imediata e definitiva, cookie limpo pelo logout do front-end); retenção de backups fica para a hospedagem |

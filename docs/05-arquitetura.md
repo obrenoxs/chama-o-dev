@@ -176,7 +176,7 @@ Responsáveis: `ticket.TicketController` e `profile.ProfileController`.
 | POST | `/api/me/tickets/{ticketId}/complete` | Conclui o chamado. Corpo: `{ "solutionUrl": "..." }` | RN-16, RN-19 a RN-22, RN-26 a RN-29 |
 | PUT | `/api/me/tickets/{ticketId}/solution` | Troca o link da solução de um chamado já concluído. Corpo: `{ "solutionUrl": "..." }` | RN-25 |
 | POST | `/api/me/tickets/{ticketId}/ci/refresh` | Reconsulta o selo de CI de um chamado concluído (no máximo uma vez por minuto) | RN-29, RN-41 |
-| DELETE | `/api/me` | Exclui a conta e todos os dados do usuário. Fluxo de confirmação a definir | RN-40 |
+| DELETE | `/api/me` | Exclui a conta e todos os dados do usuário, de forma imediata e definitiva. Corpo: `{ "confirmUsername": "..." }`, que precisa bater com o username atual do banco (sem diferenciar maiúsculas). 204 | RN-40 |
 
 Responsáveis: `user.UserController` (`/api/me`, `DELETE /api/me`) e `progress.ProgressController` (todas as rotas de `/api/me/tickets`).
 
@@ -237,6 +237,7 @@ O campo `code` é estável e pensado para quem consome a API. O texto de `messag
 | `code` | Status | Regra |
 |---|---|---|
 | `TICKET_NOT_FOUND` | 404 | RN-09, RN-11 |
+| `ACCOUNT_DELETION_NOT_CONFIRMED` | 422 | RN-40: o `confirmUsername` não bate com o username da conta |
 | `TICKET_ALREADY_STARTED` | 409 | RN-13, RN-14 |
 | `TICKET_NOT_IN_PROGRESS` | 409 | RN-16 |
 | `TICKET_NOT_COMPLETED` | 409 | RN-25 |
@@ -272,6 +273,8 @@ As listagens usam o mesmo formato:
 
 Solução: as chaves estrangeiras de `user_ticket` e de `refresh_token` para `app_user` (tabela do `User`) são criadas com **exclusão em cascata** no banco (`ON DELETE CASCADE`). O `UserService` apaga só o usuário, e o PostgreSQL remove os registros de progresso e os refresh tokens junto. Isso mantém as dependências do documento (seção 3) intactas.
 
+**Cookie e token depois da exclusão.** O módulo `user` não pode depender de `authentication`, então `DELETE /api/me` **não** limpa o cookie do refresh token. O front-end chama `POST /api/auth/logout` em seguida (público e idempotente). Se não chamar, o próximo `refresh` falha com 401 `INVALID_REFRESH_TOKEN` (a linha foi apagada em cascata) e limpa o cookie. O access token emitido antes continua válido por até 15 minutos, mas sem efeito: `GET /api/me` responde 404 `USER_NOT_FOUND`, `start` responde 401 `INVALID_TOKEN`, e as demais rotas de `/api/me/tickets` respondem 404 (`complete`, `solution`, `ci/refresh`) ou vazio (listagem própria); a listagem de disponíveis mostra o catálogo. Nada de outra pessoa é exposto.
+
 ## 12. Decisões da Parte 2
 
 | # | Decisão |
@@ -287,7 +290,6 @@ Solução: as chaves estrangeiras de `user_ticket` e de `refresh_token` para `ap
 
 - Rotas administrativas completas (dependem de RN-38).
 - Como a plataforma identifica um mantenedor (provavelmente uma lista de `githubId` autorizados na configuração).
-- Fluxo da confirmação em `DELETE /api/me` (RN-40).
 
 ## 14. Parte 3: Login com GitHub, JWT e refresh token
 
@@ -491,7 +493,7 @@ Resolvidos na implementação: validar o JWT com o suporte de *resource server* 
 
 - **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site. **CORS ainda não foi configurado.**
 - Como identificar mantenedores em `/api/admin/**` (proposta: lista de `githubId` na configuração, refletida em uma claim do JWT). Enquanto isso, a rota fica negada.
-- **Conta apagada com access token ainda válido:** `GET /api/me` responde 404 `USER_NOT_FOUND` até o token expirar (no máximo 15 minutos). Decidir se deve ser 401.
+- **Conta apagada com access token ainda válido:** resolvido (seção 11). `GET /api/me` continua 404 `USER_NOT_FOUND` até o token expirar (no máximo 15 minutos).
 - HS256 (uma só aplicação) ou RS256 (se outros serviços precisarem verificar o token), quando houver mais de um serviço.
 - O job de limpeza assume uma só instância da aplicação. Com várias, o `DELETE` é idempotente (só repete o trabalho); um lock só seria necessário se isso virasse problema.
 
