@@ -16,3 +16,5 @@ app:
   security:
     jwt-secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtZG8tbm90LXVzZS1pbi1wcm9kdWN0aW9uLTEyMzQ1Njc4
     cookie-secure: false
+  admin:
+    github-ids: 999000001,999000002

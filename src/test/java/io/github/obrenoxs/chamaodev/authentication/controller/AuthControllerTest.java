@@ -4,6 +4,7 @@ import io.github.obrenoxs.chamaodev.authentication.config.AppSecurityProperties;
 import io.github.obrenoxs.chamaodev.authentication.dto.RefreshResponse;
 import io.github.obrenoxs.chamaodev.authentication.service.JwtService;
 import io.github.obrenoxs.chamaodev.authentication.service.RefreshTokenCookies;
+import io.github.obrenoxs.chamaodev.authentication.service.RoleResolver;
 import io.github.obrenoxs.chamaodev.authentication.service.RefreshTokenService;
 import io.github.obrenoxs.chamaodev.authentication.service.RefreshTokenService.IssuedToken;
 import io.github.obrenoxs.chamaodev.authentication.service.RefreshTokenService.Rotation;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +39,7 @@ class AuthControllerTest {
 
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final JwtService jwtService = mock(JwtService.class);
+    private final RoleResolver roleResolver = mock(RoleResolver.class);
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -44,7 +47,7 @@ class AuthControllerTest {
         AppSecurityProperties properties = new AppSecurityProperties(
                 "chama-o-dev", "unused", Duration.ofMinutes(15), Duration.ofDays(14), true);
         RefreshTokenCookies cookies = new RefreshTokenCookies(properties, Clock.fixed(NOW, ZoneOffset.UTC));
-        AuthController controller = new AuthController(refreshTokenService, cookies, jwtService, properties);
+        AuthController controller = new AuthController(refreshTokenService, cookies, jwtService, properties, roleResolver);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -54,7 +57,8 @@ class AuthControllerTest {
     void refresh_shouldReturnAccessTokenAndRotateTheCookie() throws Exception {
         IssuedToken newToken = new IssuedToken("new-refresh", NOW.plus(Duration.ofDays(14)));
         when(refreshTokenService.rotate("old-refresh")).thenReturn(Optional.of(new Rotation(newToken, 42L, "breno")));
-        when(jwtService.generateAccessToken(42L, "breno")).thenReturn("access-jwt");
+        when(roleResolver.rolesOf(42L)).thenReturn(List.of());
+        when(jwtService.generateAccessToken(42L, "breno", List.of())).thenReturn("access-jwt");
 
         String setCookie = mockMvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", "old-refresh")))
                 .andExpect(status().isOk())

@@ -107,6 +107,14 @@ public class Ticket {
         this.templateRepositoryUrl = templateRepositoryUrl;
     }
 
+    public void activate() {
+        this.active = true;
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
+
     public boolean isActive() {
         return active;
     }

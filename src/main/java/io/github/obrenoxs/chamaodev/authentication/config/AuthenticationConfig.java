@@ -12,7 +12,7 @@ import java.time.Clock;
 
 @Configuration
 @EnableScheduling
-@EnableConfigurationProperties({AppSecurityProperties.class, AppFrontendProperties.class})
+@EnableConfigurationProperties({AppSecurityProperties.class, AppFrontendProperties.class, AppAdminProperties.class})
 public class AuthenticationConfig {
 
     @Bean
