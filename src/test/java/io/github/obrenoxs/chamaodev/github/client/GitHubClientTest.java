@@ -3,6 +3,7 @@ package io.github.obrenoxs.chamaodev.github.client;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.github.obrenoxs.chamaodev.LogCapture;
 import io.github.obrenoxs.chamaodev.github.config.GitHubApiProperties;
 import io.github.obrenoxs.chamaodev.github.config.GitHubClientConfig;
 import io.github.obrenoxs.chamaodev.github.dto.GitHubRepositoryInfo;
@@ -171,6 +172,21 @@ class GitHubClientTest {
 
         assertThatThrownBy(() -> newClient(null, Duration.ofSeconds(2)).getRepository(ref))
                 .isInstanceOf(GitHubUnavailableException.class);
+    }
+
+    @Test
+    void getRepository_shouldLogTheRejectedTokenWithoutPrintingTheTokenOrTheResponseBody() {
+        stub(401, "{\"message\": \"Bad credentials fake-body-secret\"}");
+
+        try (LogCapture logs = LogCapture.start()) {
+            assertThatThrownBy(() -> newClient("fake-token-for-tests", Duration.ofSeconds(2)).getRepository(ref))
+                    .isInstanceOf(GitHubUnavailableException.class);
+
+            String text = logs.text();
+            assertThat(text).contains("GitHub rejected the configured API token (status 401)");
+            assertThat(text).doesNotContain("fake-token-for-tests").doesNotContain("Bearer")
+                    .doesNotContain("fake-body-secret").doesNotContain("Bad credentials");
+        }
     }
 
     @Test

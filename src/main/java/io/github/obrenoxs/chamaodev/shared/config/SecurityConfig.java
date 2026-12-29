@@ -82,7 +82,7 @@ public class SecurityConfig {
                                          @Value("${app.docs.enabled:false}") boolean docsEnabled) throws Exception {
         http.authorizeHttpRequests(authorize -> {
                     authorize.requestMatchers("/oauth2/**", "/login/**", "/error").permitAll()
-                            .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
+                            .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll();
                     if (docsEnabled) {
                         authorize.requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                                 .permitAll();

@@ -859,6 +859,12 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 - Com origens: valem só em `/api/**`, `allowCredentials(true)` (o cookie do refresh precisa), origens **exatas** (validadas: `scheme://host[:port]`, sem caminho e sem `*`; a aplicação não sobe com valor inválido), métodos `GET, POST, PUT, PATCH, DELETE`, cabeçalhos `Authorization` e `Content-Type`, pré-voo em cache por 1 hora. As cadeias de login e do Actuator não recebem CORS.
 - **Por que o recomendado é o mesmo site:** o cookie do refresh é `SameSite=Lax`, e o navegador **não envia** esse cookie em requisição entre **sites** diferentes (domínios registráveis diferentes). Sem o cookie, o `POST /api/auth/refresh` falha. Front-end e API precisam estar no mesmo site (por exemplo, `https://dominio/` e `https://dominio/api` atrás de um proxy, ou subdomínios do mesmo domínio). O CORS só é necessário quando a origem do front-end difere da da API (por exemplo, subdomínios diferentes), e mesmo assim exige `SameSite` compatível.
 
+### 36.3 Health e logs seguros (A-74)
+
+- O Actuator expõe **só** `health` (`management.endpoints.web.exposure.include=health`), sem detalhes nem componentes (`show-details: never`), com as sondas `liveness` e `readiness` ligadas. O `SecurityConfig` libera `GET /actuator/health` e `GET /actuator/health/**`; qualquer outro método ou endpoint do Actuator continua negado.
+- **Regra de logs:** nunca registrar token de acesso, refresh token (nem o hash), `client_secret`, cabeçalho `Authorization`, valor de cookie, corpo de requisição, query string ou senha do banco. Hoje há 6 pontos de log (`GlobalExceptionHandler`, `OAuth2LoginFailureHandler`, `ProgressService`, `GitHubClient`, `RefreshTokenService` duas vezes), e só registram caminho (sem query), id de usuário, contagens e nome de classe da exceção. Quem adicionar um log novo segue a regra; o `SafeLoggingIntegrationTest` e o `GitHubClientTest` capturam os logs (appender do Logback) com valores falsos e provam que nada disso aparece.
+- Risco aceito: o `GlobalExceptionHandler` registra o stack trace da exceção inesperada, cuja mensagem vem do nosso código e das bibliotecas, nunca da requisição.
+
 ## Histórico
 
 | Data | Alteração |
@@ -875,3 +881,4 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 | 2026-12-28 | Parte 6 implementada (módulo `profile`, fase 8): perfil público, `last_login_at` e índice `lower(username)` (`V5`), decisões A-56 a A-62 e diagrama da seção 3 atualizado |
 | 2026-12-28 | Parte 7 (fase 9): exclusão de conta, mantenedores e endpoints de administração; decisões A-63 a A-71; A-42 substituída; seções 7.2, 7.4, 9, 11, 13, 18 e 22 atualizadas |
 | 2026-12-29 | Parte 8 (fase 10): documentação da API (A-72) e CORS (A-73), seção 36 |
+| 2026-12-29 | Health e logs seguros (fase 10): seção 36.3 e A-74 |
