@@ -97,8 +97,8 @@ class UserTicketWriterIntegrationTest extends IntegrationTestBase {
         Map<String, Object> row = jdbc.queryForMap("select * from user_ticket where user_id = ?", user.getId());
         assertThat(row.get("solution_url")).isEqualTo("https://github.com/breno/v2");
         assertThat(row.get("ci_status")).isEqualTo("PASSING");
-        assertThat(row.get("started_at").toString()).startsWith("2026-01-01");
-        assertThat(row.get("completed_at").toString()).startsWith("2026-01-03");
+        assertThat(instantOf(row, "started_at")).isEqualTo(Instant.parse("2026-01-01T10:00:00Z"));
+        assertThat(instantOf(row, "completed_at")).isEqualTo(Instant.parse("2026-01-03T09:00:00Z"));
         assertThat(row.get("version")).isEqualTo(2L);
     }
 
@@ -110,5 +110,32 @@ class UserTicketWriterIntegrationTest extends IntegrationTestBase {
                 .isInstanceOf(UserTicketStateChangedException.class);
         assertThat(jdbc.queryForObject("select status from user_ticket where user_id = ?", String.class, user.getId()))
                 .isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    void refreshCi_shouldOnlyChangeTheCiFields() {
+        writer.start(user, 1L, Instant.parse("2026-01-01T10:00:00Z"));
+        writer.complete(user.getId(), 1L, URL, CiStatus.UNAVAILABLE, Instant.parse("2026-01-01T12:00:00Z"));
+
+        writer.refreshCi(user.getId(), 1L, CiStatus.PASSING, Instant.parse("2026-01-01T13:00:00Z"));
+
+        Map<String, Object> row = jdbc.queryForMap("select * from user_ticket where user_id = ?", user.getId());
+        assertThat(row.get("ci_status")).isEqualTo("PASSING");
+        assertThat(instantOf(row, "ci_checked_at")).isEqualTo(Instant.parse("2026-01-01T13:00:00Z"));
+        assertThat(instantOf(row, "completed_at")).isEqualTo(Instant.parse("2026-01-01T12:00:00Z"));
+        assertThat(row.get("solution_url")).isEqualTo(URL);
+        assertThat(row.get("version")).isEqualTo(2L);
+    }
+
+    @Test
+    void refreshCi_shouldRefuseARecordThatIsStillInProgress() {
+        writer.start(user, 1L, Instant.parse("2026-01-01T10:00:00Z"));
+
+        assertThatThrownBy(() -> writer.refreshCi(user.getId(), 1L, CiStatus.PASSING, Instant.now()))
+                .isInstanceOf(UserTicketStateChangedException.class);
+    }
+
+    private static Instant instantOf(Map<String, Object> row, String column) {
+        return ((java.sql.Timestamp) row.get(column)).toInstant();
     }
 }

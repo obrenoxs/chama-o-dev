@@ -1,5 +1,6 @@
 package io.github.obrenoxs.chamaodev.progress.service;
 
+import io.github.obrenoxs.chamaodev.github.dto.GitHubRepositoryInfo;
 import io.github.obrenoxs.chamaodev.github.dto.GitHubRepositoryRef;
 import io.github.obrenoxs.chamaodev.github.exception.GitHubUnavailableException;
 import io.github.obrenoxs.chamaodev.github.exception.RepositoryNotFoundException;
@@ -31,11 +32,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 @Service
 public class ProgressService {
 
+    private static final Duration CI_REFRESH_COOLDOWN = Duration.ofMinutes(1);
     private static final Logger log = LoggerFactory.getLogger(ProgressService.class);
     private static final String UNIQUE_USER_TICKET = "uq_user_ticket_user_id_ticket_id";
 
@@ -113,6 +117,29 @@ public class ProgressService {
         }
     }
 
+    public UserTicketResponse refreshCi(Long userId, Long ticketId) {
+        UserTicket current = findRecord(userId, ticketId);
+        if (current.getStatus() != TicketStatus.COMPLETED) {
+            throw notCompleted();
+        }
+        Instant allowedAt = current.getCiCheckedAt().plus(CI_REFRESH_COOLDOWN);
+        if (clock.instant().isBefore(allowedAt)) {
+            throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, "CI_REFRESH_TOO_SOON",
+                    "O CI foi consultado há pouco. Tente novamente em instantes.");
+        }
+
+        TicketDetailResponse ticket = ticketService.getIncludingInactive(ticketId);
+        CiStatus ci = fetchCurrentCi(current.getSolutionUrl());
+        try {
+            UserTicket saved = userTicketWriter.refreshCi(userId, ticketId, ci, clock.instant());
+            return UserTicketResponse.of(summaryOf(ticket), saved);
+        } catch (UserTicketStateChangedException e) {
+            throw notCompleted();
+        } catch (OptimisticLockingFailureException e) {
+            throw concurrentUpdate();
+        }
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<TicketSummaryResponse> listAvailable(
             Long userId, Difficulty difficulty, TicketType type, int page, int size) {
@@ -145,6 +172,21 @@ public class ProgressService {
         TicketDetailResponse ticket = ticketService.getIncludingInactive(ticketId);
         ValidatedSolution solution = solutionValidator.validate(solutionUrl, ticket.templateRepositoryUrl());
         return new CheckedSolution(ticket, solution, readCi(solution.ref(), solution.defaultBranch()));
+    }
+
+    private CiStatus fetchCurrentCi(String solutionUrl) {
+        try {
+            GitHubRepositoryRef ref = GitHubRepositoryRef.parse(solutionUrl);
+            GitHubRepositoryInfo info = gitHubService.getRepository(ref);
+            if (info.isPrivate()) {
+                return CiStatus.UNAVAILABLE;
+            }
+            return CiStatusMapper.map(gitHubService.getLatestCompletedRun(ref, info.defaultBranch()));
+        } catch (RepositoryNotFoundException e) {
+            return CiStatus.UNAVAILABLE;
+        } catch (GitHubUnavailableException e) {
+            throw GitHubErrorTranslator.translate(e);
+        }
     }
 
     private CiStatus readCi(GitHubRepositoryRef ref, String defaultBranch) {
