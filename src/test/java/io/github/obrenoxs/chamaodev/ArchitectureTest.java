@@ -111,4 +111,30 @@ class ArchitectureTest {
                 .allowEmptyShould(true)
                 .check(classes);
     }
+
+    @Test
+    void profileShouldOnlyDependOnUserAndProgress() {
+        noClasses().that().resideInAPackage(BASE + ".profile..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(BASE + ".ticket..", BASE + ".github..", BASE + ".authentication..")
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    void progressShouldOnlyDependOnUserTicketAndGitHub() {
+        noClasses().that().resideInAPackage(BASE + ".progress..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(BASE + ".profile..", BASE + ".authentication..")
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    void noOtherModuleShouldDependOnProfile() {
+        noClasses().that().resideOutsideOfPackage(BASE + ".profile..")
+                .should().dependOnClassesThat().resideInAPackage(BASE + ".profile..")
+                .allowEmptyShould(true)
+                .check(classes);
+    }
 }
