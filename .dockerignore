@@ -1,0 +1,16 @@
+.env
+.env.*
+.git
+.github
+.gitignore
+.claude
+.idea
+*.iml
+target
+http
+docs
+claude-code-planos
+README.md
+CLAUDE.md
+docker-compose.yml
+Dockerfile

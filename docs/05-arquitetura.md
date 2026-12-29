@@ -500,7 +500,7 @@ Se dois logins do mesmo usuário chegarem juntos no primeiro acesso, os dois pod
 
 Resolvidos na implementação: validar o JWT com o suporte de *resource server* do Spring; URL de redirecionamento depois do login (`app.frontend.redirect-url`); limpeza periódica de refresh tokens expirados; primeiro access token em desenvolvimento (sem página de apoio, A-45).
 
-- **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site. **CORS ainda não foi configurado.**
+- **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site. O CORS foi configurado na fase 10, desligado por padrão (seção 36.2).
 - Como identificar mantenedores em `/api/admin/**`: resolvido (A-66 a A-68, seção 35).
 - **Conta apagada com access token ainda válido:** resolvido (seção 11). `GET /api/me` continua 404 `USER_NOT_FOUND` até o token expirar (no máximo 15 minutos).
 - HS256 (uma só aplicação) ou RS256 (se outros serviços precisarem verificar o token), quando houver mais de um serviço.
@@ -841,8 +841,46 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 
 - Verificar no cadastro, pelo GitHub, que o repositório é mesmo um template (`isTemplate`).
 - Atualizar um chamado já cadastrado (título, descrição, tags) por endpoint.
-- Retenção de backups do banco (fase 10).
+- Retenção de backups do banco: decidir junto com a hospedagem (roteiro do item 10.06).
 - Reautenticar (login recente) para operações destrutivas, como a exclusão de conta.
+
+## 36. Parte 8: Entrega do backend (fase 10)
+
+### 36.1 Documentação interativa da API (A-72)
+
+- springdoc `springdoc-openapi-starter-webmvc-ui` **3.2.0** (a linha 3.x é a do Spring Boot 4; a 2.x não funciona nele). Fica em `/swagger-ui.html` e `/v3/api-docs`.
+- Propriedade `app.docs.enabled`: `false` por padrão, `true` só no perfil `dev`. Desligada, o springdoc nem registra as rotas e o `SecurityConfig` não as libera (continuam em `denyAll`). Nunca ligar em produção.
+- Cada rota declara os erros possíveis com `@ApiErrors` (enum `ApiErrorCode`, com os mesmos `code` da seção 9). O `OperationCustomizer` gera as respostas com exemplos no formato único `timestamp, status, code, message, path`. Código de erro novo entra na enum.
+- Esquema de segurança `bearerAuth` (JWT), aplicado só nos controllers protegidos.
+
+### 36.2 CORS (A-73)
+
+- Propriedade `app.cors.allowed-origins` (variável `CORS_ALLOWED_ORIGINS`, lista separada por vírgula). **Vazia por padrão = sem CORS** (nenhum cabeçalho `Access-Control-*`).
+- Com origens: valem só em `/api/**`, `allowCredentials(true)` (o cookie do refresh precisa), origens **exatas** (validadas: `scheme://host[:port]`, sem caminho e sem `*`; a aplicação não sobe com valor inválido), métodos `GET, POST, PUT, PATCH, DELETE`, cabeçalhos `Authorization` e `Content-Type`, pré-voo em cache por 1 hora. As cadeias de login e do Actuator não recebem CORS.
+- **Por que o recomendado é o mesmo site:** o cookie do refresh é `SameSite=Lax`, e o navegador **não envia** esse cookie em requisição entre **sites** diferentes (domínios registráveis diferentes). Sem o cookie, o `POST /api/auth/refresh` falha. Front-end e API precisam estar no mesmo site (por exemplo, `https://dominio/` e `https://dominio/api` atrás de um proxy, ou subdomínios do mesmo domínio). O CORS só é necessário quando a origem do front-end difere da da API (por exemplo, subdomínios diferentes), e mesmo assim exige `SameSite` compatível.
+
+### 36.3 Health e logs seguros (A-74)
+
+- O Actuator expõe **só** `health` (`management.endpoints.web.exposure.include=health`), sem detalhes nem componentes (`show-details: never`), com as sondas `liveness` e `readiness` ligadas. O `SecurityConfig` libera `GET /actuator/health` e `GET /actuator/health/**`; qualquer outro método ou endpoint do Actuator continua negado.
+- **Regra de logs:** nunca registrar token de acesso, refresh token (nem o hash), `client_secret`, cabeçalho `Authorization`, valor de cookie, corpo de requisição, query string ou senha do banco. Hoje há 6 pontos de log (`GlobalExceptionHandler`, `OAuth2LoginFailureHandler`, `ProgressService`, `GitHubClient`, `RefreshTokenService` duas vezes), e só registram caminho (sem query), id de usuário, contagens e nome de classe da exceção. Quem adicionar um log novo segue a regra; o `SafeLoggingIntegrationTest` e o `GitHubClientTest` capturam os logs (appender do Logback) com valores falsos e provam que nada disso aparece.
+- Risco aceito: o `GlobalExceptionHandler` registra o stack trace da exceção inesperada, cuja mensagem vem do nosso código e das bibliotecas, nunca da requisição.
+
+### 36.4 Perfil `prod`, imagem e Compose completo (A-75)
+
+- **Perfil `prod`** (`SPRING_PROFILES_ACTIVE=prod`, já definido na imagem): Flyway só com `db/migration` (nada de `db/dev`, então nenhum dado de teste), `cookie-secure: true`, documentação da API desligada, `health` sem detalhes. `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` e `FRONTEND_REDIRECT_URL` vêm do ambiente **sem valor padrão**: a aplicação não sobe se faltarem. Não há nível de log definido no perfil.
+- **Cuidado com `${VAR}` sem valor:** o Spring não falha por placeholder não resolvido, ele grava o texto `${VAR}` na propriedade. Por isso `app.frontend.redirect-url` agora exige uma URL `http(s)` (`@Pattern`), e o `jwt-secret` já exige Base64 de pelo menos 32 bytes. Variável nova e obrigatória precisa de uma validação que rejeite o texto literal.
+- **Imagem** (`Dockerfile`, vários estágios): build com JDK 25 e Maven Wrapper (`package -DskipTests`; os testes rodam no CI), execução com JRE 25, usuário **não root** (`app`, uid 10001), `curl` instalado só para o healthcheck. O `.dockerignore` exclui `.env*`, `.git`, `target`, `.claude`, `.idea`, `http` (arquivos locais com token), `docs` e outros. A imagem não contém `.env` nem segredo; só `SPRING_PROFILES_ACTIVE=prod` no ambiente.
+- **Compose:** `docker compose up -d` continua subindo só o banco. `docker compose --profile full up --build` sobe também o `app` (espera o banco ficar saudável, healthcheck em `/actuator/health`). O `app` monta o próprio `DB_URL` apontando para o serviço `db`, e recebe os demais valores do `.env` por `${VAR}`.
+- **Atrás de um proxy que termina o TLS**, defina `SERVER_FORWARD_HEADERS_STRATEGY=framework` para o Spring enxergar `https` (o `redirect_uri` do OAuth depende disso). Só ative com o proxy na frente, nunca com a porta exposta direto, porque os cabeçalhos `X-Forwarded-*` podem ser forjados.
+
+### 36.5 Em aberto (Parte 8)
+
+- **Hospedagem, domínio e segredos de produção** (decisão do Breno, item 10.06): onde hospedar, se o front-end fica no mesmo site e qual a política de retenção de backups.
+- **Pipeline de implantação** (item 10.07): só depois da hospedagem escolhida. A parte independente (publicar a imagem no GitHub Container Registry depois do CI verde) também aguarda.
+- **Limite de requisições por usuário** em `complete`, `PUT solution` e `ci/refresh`, que consultam o GitHub (hoje só o `ci/refresh` tem intervalo mínimo, RN-41).
+- Verificar no cadastro de chamados, pelo GitHub, que o repositório é um template (seção 35.4).
+- Reautenticar para operações destrutivas, como a exclusão de conta (seção 35.4).
+- Tag `backend-mvp`: criada pelo Breno depois do merge da fase 10 na `main`.
 
 ## Histórico
 
@@ -859,3 +897,7 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 | 2026-12-28 | Parte 5 implementada (módulo `progress`, fase 7): `UserTicketWriter`, rotas de `/api/me/tickets`, decisões A-46 a A-55, código `TICKET_CONCURRENT_UPDATE` e correção da seção 28 (o refresh faz duas chamadas ao GitHub) |
 | 2026-12-28 | Parte 6 implementada (módulo `profile`, fase 8): perfil público, `last_login_at` e índice `lower(username)` (`V5`), decisões A-56 a A-62 e diagrama da seção 3 atualizado |
 | 2026-12-28 | Parte 7 (fase 9): exclusão de conta, mantenedores e endpoints de administração; decisões A-63 a A-71; A-42 substituída; seções 7.2, 7.4, 9, 11, 13, 18 e 22 atualizadas |
+| 2026-12-29 | Parte 8 (fase 10): documentação da API (A-72) e CORS (A-73), seção 36 |
+| 2026-12-29 | Health e logs seguros (fase 10): seção 36.3 e A-74 |
+| 2026-12-29 | Perfil `prod`, imagem Docker e Compose completo (fase 10): seção 36.4 e A-75; `redirect-url` passa a exigir URL http(s) |
+| 2026-12-29 | Entrega do backend (fase 10): pendências na seção 36.5 e conferência regra → teste |

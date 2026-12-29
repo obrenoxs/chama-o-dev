@@ -78,7 +78,7 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 | ID | Regra | Status |
 |---|---|---|
 | RN-35 | Um chamado só entra no catálogo se o repositório seguir o Padrão de Chamado (documento 02), estiver marcado como template e passar no checklist de qualidade. | Definida |
-| RN-36 | Os metadados do catálogo vêm do `chamado.yml` do repositório. | Definida |
+| RN-36 | Os metadados do catálogo vêm do `chamado.yml` do repositório. No MVP não há leitura automática: o mantenedor copia esses metadados para o corpo do `POST /api/admin/tickets` (RN-38). | Definida |
 | RN-37 | Apenas mantenedores da plataforma cadastram e desativam chamados. Usuários comuns não criam chamados. Mantenedor é quem tem o `githubId` na lista de configuração `app.admin.github-ids` (variável `ADMIN_GITHUB_IDS`; vazia = ninguém). O access token carrega essa condição no claim `roles`, decidido a cada renovação (`refresh`); por isso retirar alguém da lista só vale depois de até 15 minutos, a duração do access token. | Definida |
 | RN-38 | Chamados são cadastrados por um **endpoint de administração** (`POST /api/admin/tickets`), com o `id` do `chamado.yml`; um `id` repetido é recusado (409). Não há leitura automática do `chamado.yml` no MVP. O cadastro **não** consulta o GitHub: o mantenedor segue o checklist do `docs/02` (verificar que o repositório é um template é uma melhoria futura). Um chamado é ativado ou desativado por `PATCH /api/admin/tickets/{id}/active`; desativar nunca apaga nada (RN-11). | Definida |
 
@@ -106,3 +106,4 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 | 2026-12-09 | RN-41: atualização do selo sob demanda, com intervalo mínimo de 1 minuto |
 | 2026-12-28 | RN-40: fluxo definido (confirmação por username, exclusão imediata e definitiva, cookie limpo pelo logout do front-end); retenção de backups fica para a hospedagem |
 | 2026-12-28 | RN-38 definida (endpoint de administração); RN-37 detalhada (lista de `githubId` na configuração e claim `roles`) |
+| 2026-12-29 | RN-36 esclarecida: os metadados do `chamado.yml` são copiados pelo mantenedor para o endpoint de cadastro |

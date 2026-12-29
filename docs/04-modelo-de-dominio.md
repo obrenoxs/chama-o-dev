@@ -19,6 +19,7 @@ erDiagram
         string name
         string avatarUrl
         instant createdAt
+        instant lastLoginAt
     }
     TICKET {
         long id PK
@@ -77,6 +78,7 @@ Pessoa autenticada via GitHub (RN-01 a RN-04).
 | `name` | String | Opcional (o GitHub permite perfil sem nome) |
 | `avatarUrl` | String | Opcional. Atualizado a cada login |
 | `createdAt` | Instant | Definido no primeiro login (RN-03) |
+| `lastLoginAt` | Instant | Atualizado a cada login; desempata dois usuários com o mesmo `username` (o mais recente vale) |
 
 Não há campo de e-mail (RN-04).
 
@@ -191,7 +193,7 @@ Guardar contadores prontos seria mais rápido de ler, mas criaria o risco de fic
 ## 9. Em aberto
 
 - Revisão da lista de tags após o piloto (lista inicial no documento 02, seção 12).
-- Fluxo da exclusão de conta (RN-40): o `User` e seus `UserTicket` são apagados definitivamente; falta definir confirmação, prazo e backups.
+- Retenção de backups do banco (RN-40): o fluxo da exclusão está definido (imediata, definitiva, confirmada pelo username; `docs/05`, seção 35.1), mas por quanto tempo os backups guardam os dados de uma conta já excluída ainda precisa ser decidido junto com a hospedagem.
 - Se `Ticket` é o melhor nome em inglês para "chamado" (alternativas: `Task`, `Issue`).
 
 ## Histórico
@@ -201,3 +203,4 @@ Guardar contadores prontos seria mais rápido de ler, mas criaria o risco de fic
 | 2026-12-08 | Versão inicial |
 | 2026-12-08 | Decisões M-06 e M-07 (exclusão de conta apaga tudo; sem data da primeira conclusão) |
 | 2026-12-08 | Nomes do código em inglês (M-08) e glossário domínio/código |
+| 2026-12-29 | `lastLoginAt` no `User` (usado para desempatar nomes de usuário repetidos, fase 8) e exclusão de conta deixa de ser fluxo em aberto; resta a retenção de backups |

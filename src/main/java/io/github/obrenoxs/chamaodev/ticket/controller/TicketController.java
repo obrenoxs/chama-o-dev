@@ -1,5 +1,7 @@
 package io.github.obrenoxs.chamaodev.ticket.controller;
 
+import io.github.obrenoxs.chamaodev.shared.config.ApiErrors;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import io.github.obrenoxs.chamaodev.ticket.dto.PageResponse;
 import io.github.obrenoxs.chamaodev.ticket.dto.TicketDetailResponse;
 import io.github.obrenoxs.chamaodev.ticket.dto.TicketSummaryResponse;
@@ -12,8 +14,11 @@ import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import static io.github.obrenoxs.chamaodev.shared.config.ApiErrorCode.*;
+
 @RestController
 @RequestMapping("/api/tickets")
+@Tag(name = "Catálogo", description = "Chamados ativos, públicos.")
 public class TicketController {
 
     private final TicketService ticketService;
@@ -22,6 +27,7 @@ public class TicketController {
         this.ticketService = ticketService;
     }
 
+    @ApiErrors({VALIDATION_ERROR})
     @GetMapping
     public ResponseEntity<PageResponse<TicketSummaryResponse>> list(
             @RequestParam Difficulty difficulty,
@@ -32,6 +38,7 @@ public class TicketController {
         return ResponseEntity.ok().body(pageTicket);
     }
 
+    @ApiErrors({TICKET_NOT_FOUND, VALIDATION_ERROR})
     @GetMapping(value = "/{id}")
     public ResponseEntity<TicketDetailResponse> get(@PathVariable Long id) {
         TicketDetailResponse ticket = ticketService.get(id);

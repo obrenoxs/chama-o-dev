@@ -40,6 +40,28 @@ app:
     github-ids: ${ADMIN_GITHUB_IDS:}
   frontend:
     redirect-url: http://localhost:5173/auth/callback
+  docs:
+    enabled: false
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    enabled: ${app.docs.enabled}
+  swagger-ui:
+    enabled: ${app.docs.enabled}
 
 ---
 spring:
@@ -56,3 +78,24 @@ spring:
 app:
   security:
     cookie-secure: false
+  docs:
+    enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration
+app:
+  security:
+    cookie-secure: true
+  frontend:
+    redirect-url: ${FRONTEND_REDIRECT_URL}
+  docs:
+    enabled: false

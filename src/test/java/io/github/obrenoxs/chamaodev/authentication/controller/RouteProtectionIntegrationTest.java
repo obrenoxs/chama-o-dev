@@ -105,8 +105,9 @@ class RouteProtectionIntegrationTest extends IntegrationTestBase {
     void tamperedSignature_shouldBeRejected() throws Exception {
         User user = createUser();
         String token = jwtService.generateAccessToken(user.getId(), user.getUsername());
-        char last = token.charAt(token.length() - 1);
-        String tampered = token.substring(0, token.length() - 1) + (last == 'A' ? 'B' : 'A');
+        int signatureStart = token.lastIndexOf('.') + 1;
+        char first = token.charAt(signatureStart);
+        String tampered = token.substring(0, signatureStart) + (first == 'A' ? 'B' : 'A') + token.substring(signatureStart + 1);
 
         me(tampered).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
     }

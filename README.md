@@ -17,7 +17,7 @@ Plataforma para quem está começando e quer **praticar o dia a dia real de dese
 
 Você entende um código que não escreveu, lê a documentação, corrige um bug ou implementa uma feature sem quebrar o que já existe, e entrega o link da sua solução. Cada chamado concluído aparece no seu perfil público.
 
-> **Status:** em desenvolvimento inicial. A documentação, o modelo de domínio, a arquitetura e o design das telas estão prontos (veja [`docs/`](docs/)). A fundação do backend também: banco com Flyway, tratamento de erros, testes de arquitetura e CI. Próximo passo: o módulo `user`. As rotas de negócio ainda não existem.
+> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. Falta publicar (hospedagem), construir o front-end e cadastrar os chamados. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
 
 ## Sumário
 
@@ -79,6 +79,7 @@ stateDiagram-v2
 - Selo de CI (passando, falhando ou indisponível) lido do GitHub Actions da solução.
 - Perfil público com chamados concluídos, conceitos praticados e link para o GitHub.
 - Exclusão de conta, com remoção dos dados (LGPD).
+- Administração: mantenedores cadastram e desativam chamados por endpoint próprio.
 
 Fora do MVP: busca por tag, chamados em outras linguagens e modo escuro.
 
@@ -119,12 +120,12 @@ O protótipo das telas está em [`docs/telas/`](docs/telas/), seguindo o [design
 | Camada | Tecnologia |
 | --- | --- |
 | Linguagem | Java 25 (LTS) |
-| Framework | Spring Boot 4 (Web, Security, Data JPA, Validation, Actuator) |
+| Framework | Spring Boot 4 (Web, Security, Data JPA, Validation, Actuator) e springdoc (documentação interativa, só em `dev`) |
 | Banco de dados | PostgreSQL, com migrações Flyway |
 | Autenticação | Login OAuth2 com GitHub, JWT de acesso (15 min) e refresh token rotativo |
 | Integração | API REST do GitHub, via `RestClient` |
-| Testes | JUnit, MockMvc, Testcontainers, ArchUnit (Mockito nos testes de service) |
-| Build e CI | Maven (wrapper `./mvnw`) e GitHub Actions |
+| Testes | JUnit, MockMvc, Testcontainers, ArchUnit (Mockito nos testes de service) e JaCoCo (cobertura) |
+| Build e CI | Maven (wrapper `./mvnw`), GitHub Actions e imagem Docker em vários estágios |
 | Hospedagem | Front-end na Vercel e backend no Railway |
 
 Os chamados em si são repositórios separados, em Java 25 com Spring Boot e H2, seguindo o [Padrão de Chamado](docs/02-padrao-de-chamado.md).
@@ -146,11 +147,11 @@ flowchart TD
 
 | Módulo | Responsabilidade |
 | --- | --- |
-| `user` | Usuário da plataforma e cadastro no primeiro login |
-| `ticket` | Catálogo público de chamados, níveis, tipos e tags |
+| `user` | Usuário da plataforma, cadastro no primeiro login e exclusão de conta |
+| `ticket` | Catálogo público de chamados, níveis, tipos e tags, e cadastro/desativação por mantenedores |
 | `progress` | Iniciar, entregar, editar a solução e atualizar o selo de CI |
 | `profile` | Perfil público, montado a partir de `user` e `progress` |
-| `authentication` | Login com GitHub, JWT e refresh token |
+| `authentication` | Login com GitHub, JWT, refresh token e papel de mantenedor |
 | `github` | Cliente da API do GitHub, que devolve só fatos crus |
 | `shared` | Tratamento de erros, configuração de segurança e utilidades |
 
@@ -172,6 +173,7 @@ erDiagram
         string name
         string avatar_url
         timestamptz created_at
+        timestamptz last_login_at
     }
     TICKET {
         int id PK
@@ -225,9 +227,12 @@ Mais em [`docs/04-modelo-de-dominio.md`](docs/04-modelo-de-dominio.md).
 | `POST /api/me/tickets/{id}/complete` | Logado | Entrega a solução |
 | `PUT /api/me/tickets/{id}/solution` | Logado | Edita o link da solução |
 | `POST /api/me/tickets/{id}/ci/refresh` | Logado | Atualiza o selo de CI (no máximo 1 vez por minuto) |
-| `DELETE /api/me` | Logado | Exclui a conta e os dados |
+| `DELETE /api/me` | Logado | Exclui a conta e os dados (corpo: `confirmUsername`) |
+| `POST /api/admin/tickets` | Mantenedor | Cadastra um chamado (`id` repetido dá 409) |
+| `PATCH /api/admin/tickets/{id}/active` | Mantenedor | Ativa ou desativa um chamado (nunca apaga) |
+| `GET /actuator/health` (e `/liveness`, `/readiness`) | Público | Saúde da aplicação, sem detalhes |
 
-Erros seguem um formato único (`timestamp`, `status`, `code`, `message`, `path`). A lista completa de códigos está no documento de arquitetura.
+Erros seguem um formato único (`timestamp`, `status`, `code`, `message`, `path`). A lista completa de códigos está no documento de arquitetura. Em `dev`, a documentação interativa (Swagger UI) fica em `http://localhost:8080/swagger-ui.html`; em produção ela não existe.
 
 ## Regras importantes
 
@@ -236,7 +241,9 @@ Erros seguem um formato único (`timestamp`, `status`, `code`, `message`, `path`
 - O usuário pode editar o link; a data de conclusão passa a ser a da edição.
 - A plataforma nunca chama o GitHub dentro de uma transação de banco.
 - Datas são guardadas em UTC.
-- Excluir a conta remove o usuário, o progresso e os tokens.
+- Excluir a conta é imediato e definitivo, e exige digitar o nome de usuário; remove o usuário, o progresso e os tokens.
+- Mantenedor é quem tem o `githubId` em `ADMIN_GITHUB_IDS`. O papel vai no token de acesso, então uma mudança vale em até 15 minutos.
+- Nenhum log registra token, cookie, cabeçalho `Authorization`, segredo ou corpo de requisição (há teste que prova).
 
 Todas as regras estão em [`docs/03-regras-de-negocio.md`](docs/03-regras-de-negocio.md).
 
@@ -244,29 +251,51 @@ Todas as regras estão em [`docs/03-regras-de-negocio.md`](docs/03-regras-de-neg
 
 Pré-requisitos: **Java 25** e **Docker** com Docker Compose.
 
+### Dia a dia: só o banco no Docker, a API no Maven
+
 ```bash
 git clone https://github.com/obrenoxs/chama-o-dev.git
 cd chama-o-dev
 cp .env.example .env      # preencha os valores (tabela abaixo)
 docker compose up -d      # PostgreSQL em localhost:5432
-./mvnw spring-boot:run    # API em http://localhost:8080
+./mvnw spring-boot:run    # API em http://localhost:8080 (perfil dev)
 ```
 
-O perfil `dev` é o padrão no ambiente local e lê as variáveis do arquivo `.env`. Em produção não existe `.env`: as mesmas variáveis vêm do ambiente da hospedagem.
+### Tudo no Docker (imagem da aplicação + banco)
 
-> Por enquanto a API responde `401` em todas as rotas, porque o Spring Security está no padrão. As regras reais de acesso entram junto com o login com GitHub.
+```bash
+docker compose --profile full up --build   # API em http://localhost:8080 (perfil prod)
+```
+
+Essa forma usa o perfil `prod`: sem dados de teste, sem documentação interativa, cookie `Secure`. Ela **exige** `JWT_SECRET` e `FRONTEND_REDIRECT_URL` (sem eles a aplicação não sobe). Como o cookie é `Secure`, ele foi pensado para HTTPS (atrás de um proxy); em HTTP puro o navegador pode não guardá-lo. Para desenvolver, prefira a forma anterior.
+
+### Perfis
+
+| Perfil | Quando | O que muda |
+| --- | --- | --- |
+| `dev` (padrão) | Máquina local | Lê o `.env`, carrega dados de teste (`db/dev`), cookie sem `Secure`, documentação interativa ligada |
+| `prod` | Imagem Docker e hospedagem | Sem dados de teste, cookie `Secure`, documentação desligada, tudo vindo do ambiente |
+| `test` | `./mvnw verify` | Banco descartável (Testcontainers) e valores falsos |
 
 ### Variáveis de ambiente
 
-| Variável | Para que serve | Necessária desde |
+| Variável | Para que serve | Obrigatória em `prod` |
 | --- | --- | --- |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Banco e credenciais do PostgreSQL do Compose | Agora |
-| `DB_URL` | URL JDBC, por exemplo `jdbc:postgresql://localhost:5432/chamaodev` | Agora |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth App do GitHub, para o login | Fase de autenticação |
-| `JWT_SECRET` | Chave de assinatura do token de acesso (mínimo de 32 bytes, por exemplo `openssl rand -base64 48`) | Fase de autenticação |
-| `GITHUB_API_TOKEN` | Token fine-grained somente leitura de repositórios públicos, para ampliar o limite da API do GitHub | Fase de integração |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Banco e credenciais do PostgreSQL | Sim |
+| `DB_URL` | URL JDBC, por exemplo `jdbc:postgresql://localhost:5432/chamaodev` (o Compose completo monta a sua) | Sim |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth App do GitHub, para o login (em produção, um OAuth App **separado** do de desenvolvimento) | Sim |
+| `JWT_SECRET` | Chave de assinatura do token de acesso (Base64 de pelo menos 32 bytes, por exemplo `openssl rand -base64 48`) | Sim |
+| `FRONTEND_REDIRECT_URL` | URL do front-end para onde o login redireciona (`https://dominio/auth/callback`) | Sim |
+| `GITHUB_API_TOKEN` | Token fine-grained somente leitura de repositórios públicos, para ampliar o limite da API do GitHub | Não (limite menor) |
+| `ADMIN_GITHUB_IDS` | `githubId` dos mantenedores, separados por vírgula (vazio = ninguém) | Não |
+| `CORS_ALLOWED_ORIGINS` | Origens do front-end, só se ele ficar em **outro** site (vazio = sem CORS) | Não |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, só se um proxy termina o TLS na frente da API | Depende da hospedagem |
 
 O `.env` está no `.gitignore` e **nunca** vai para o Git. Se um segredo for exposto, revogue e gere outro.
+
+### Front-end e API no mesmo site (CORS)
+
+O recomendado é servir o front-end e a API sob o **mesmo site** (por exemplo `https://dominio/` e `https://dominio/api`, atrás de um proxy). O cookie do refresh token é `SameSite=Lax`, e o navegador **não o envia** em requisições entre sites diferentes; sem ele, a renovação do token falha. Por isso o CORS vem **desligado** (`CORS_ALLOWED_ORIGINS` vazia). Se for preciso, informe as origens exatas (sem `*`); a API então aceita credenciais só delas.
 
 ### Testes
 
@@ -274,7 +303,7 @@ O `.env` está no `.gitignore` e **nunca** vai para o Git. Se um segredo for exp
 ./mvnw verify
 ```
 
-Rodam os testes do tratamento de erros, as regras de arquitetura (ArchUnit) e os testes de integração. Estes últimos usam o Testcontainers, que cria um PostgreSQL descartável: o Docker precisa estar ligado, e o `.env` não é usado (perfil `test`).
+Rodam os testes de regras de negócio, de segurança, as regras de arquitetura (ArchUnit) e os de integração. Estes últimos usam o Testcontainers, que cria um PostgreSQL descartável: o Docker precisa estar ligado, e o `.env` não é usado (perfil `test`). O relatório de cobertura (JaCoCo) sai em `target/site/jacoco/index.html`, e o build falha se a cobertura de linhas de `progress.service` ou `authentication.service` cair abaixo de 95%.
 
 ### Comandos úteis
 
@@ -294,7 +323,8 @@ chama-o-dev/
 ├── docs/                documentação, telas e identidade visual
 ├── src/main/java/...    código, organizado por módulo e camadas
 ├── src/test/java/...    testes
-├── docker-compose.yml   PostgreSQL para desenvolvimento
+├── Dockerfile           imagem da aplicação (vários estágios, usuário não root)
+├── docker-compose.yml   PostgreSQL (padrão) e aplicação completa (profile `full`)
 └── .env.example         modelo das variáveis (sem valores)
 ```
 
@@ -317,7 +347,9 @@ Tudo o que define o projeto está em [`docs/`](docs/).
 - [x] Documentação, regras de negócio, modelo de domínio e arquitetura
 - [x] Identidade visual e design das telas
 - [x] Fundação do backend (banco com Flyway, tratamento de erros, testes de arquitetura e CI)
-- [ ] Módulos `user`, `ticket`, `github`, `authentication`, `progress` e `profile`
+- [x] Módulos `user`, `ticket`, `github`, `authentication`, `progress` e `profile`
+- [x] Exclusão de conta, administração de chamados, documentação da API e imagem Docker
+- [ ] Hospedagem, domínio e segredos de produção, e pipeline de implantação
 - [ ] Primeiro chamado e piloto de 9 chamados
 - [ ] Front-end e publicação (Vercel e Railway)
 - [ ] Catálogo de 60 chamados e lançamento
