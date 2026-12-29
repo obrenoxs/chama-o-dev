@@ -30,7 +30,7 @@ class RouteAccessIntegrationTest extends IntegrationTestBase {
     void rn05_publicRoutesAnswerWithoutLogin() throws Exception {
         List<Route> routes = List.of(
                 new Route(HttpMethod.GET, "/api/tickets?difficulty=EASY", 200, null),
-                new Route(HttpMethod.GET, "/api/tickets/1", 404, "TICKET_NOT_FOUND"),
+                new Route(HttpMethod.GET, "/api/tickets/987654321", 404, "TICKET_NOT_FOUND"),
                 new Route(HttpMethod.GET, "/api/profiles/ninguem", 404, "USER_NOT_FOUND"),
                 new Route(HttpMethod.POST, "/api/auth/refresh", 401, "INVALID_REFRESH_TOKEN"),
                 new Route(HttpMethod.POST, "/api/auth/logout", 204, null),
