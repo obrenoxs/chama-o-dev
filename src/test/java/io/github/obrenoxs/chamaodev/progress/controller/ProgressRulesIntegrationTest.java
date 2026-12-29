@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -134,6 +136,29 @@ class ProgressRulesIntegrationTest extends IntegrationTestBase {
 
         assertThat(jdbc.queryForObject("select status from user_ticket where ticket_id = 1", String.class))
                 .isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    void rn19_rn20_editingTheSolutionLinkRejectsBadBodiesAndHostileLinksWithoutCallingGitHub() throws Exception {
+        start(1);
+        complete(1);
+        clearInvocations(gitHubService);
+
+        for (String body : new String[]{"{\"solutionUrl\":\"  \"}", "{}", "not json"}) {
+            mockMvc.perform(put("/api/me/tickets/1/solution").header(HttpHeaders.AUTHORIZATION, token)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        for (String url : new String[]{"http://github.com/a/b", "https://evil.com/a/b", "https://github.com/a/b/pull/3"}) {
+            mockMvc.perform(put("/api/me/tickets/1/solution").header(HttpHeaders.AUTHORIZATION, token)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"solutionUrl\":\"" + url + "\"}"))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value("INVALID_REPOSITORY_URL"));
+        }
+
+        verifyNoInteractions(gitHubService);
+        assertThat(jdbc.queryForObject("select solution_url from user_ticket where ticket_id = 1", String.class))
+                .isEqualTo("https://github.com/breno/solution");
     }
 
     @Test
