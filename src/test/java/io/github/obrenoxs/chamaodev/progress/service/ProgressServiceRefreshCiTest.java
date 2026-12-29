@@ -211,6 +211,23 @@ class ProgressServiceRefreshCiTest {
     }
 
     @Test
+    void refreshCi_shouldAnswerNotCompletedWhenTheStateChangedBeforeTheWrite() {
+        Instant now = CHECKED.plusSeconds(120);
+        givenRecord(completed(CiStatus.PASSING));
+        when(ticketService.getIncludingInactive(TICKET_ID)).thenReturn(detail);
+        when(gitHubService.getRepository(REF)).thenReturn(info(false));
+        when(gitHubService.getLatestCompletedRun(REF, "develop")).thenReturn(Optional.empty());
+        when(userTicketWriter.refreshCi(anyLong(), anyLong(), any(), any()))
+                .thenThrow(new UserTicketStateChangedException("no longer completed"));
+
+        assertThatThrownBy(() -> serviceAt(now).refreshCi(USER_ID, TICKET_ID))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("TICKET_NOT_COMPLETED");
+                });
+    }
+
+    @Test
     void refreshCi_shouldAnswerConcurrentUpdateOnVersionConflict() {
         Instant now = CHECKED.plusSeconds(120);
         givenRecord(completed(CiStatus.PASSING));
