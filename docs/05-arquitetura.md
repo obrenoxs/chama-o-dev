@@ -871,12 +871,20 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 - **Cuidado com `${VAR}` sem valor:** o Spring não falha por placeholder não resolvido, ele grava o texto `${VAR}` na propriedade. Por isso `app.frontend.redirect-url` agora exige uma URL `http(s)` (`@Pattern`), e o `jwt-secret` já exige Base64 de pelo menos 32 bytes. Variável nova e obrigatória precisa de uma validação que rejeite o texto literal.
 - **Imagem** (`Dockerfile`, vários estágios): build com JDK 25 e Maven Wrapper (`package -DskipTests`; os testes rodam no CI), execução com JRE 25, usuário **não root** (`app`, uid 10001), `curl` instalado só para o healthcheck. O `.dockerignore` exclui `.env*`, `.git`, `target`, `.claude`, `.idea`, `http` (arquivos locais com token), `docs` e outros. A imagem não contém `.env` nem segredo; só `SPRING_PROFILES_ACTIVE=prod` no ambiente.
 - **Compose:** `docker compose up -d` continua subindo só o banco. `docker compose --profile full up --build` sobe também o `app` (espera o banco ficar saudável, healthcheck em `/actuator/health`). O `app` monta o próprio `DB_URL` apontando para o serviço `db`, e recebe os demais valores do `.env` por `${VAR}`.
-- **Atrás de um proxy que termina o TLS**, defina `SERVER_FORWARD_HEADERS_STRATEGY=framework` para o Spring enxergar `https` (o `redirect_uri` do OAuth depende disso). Só ative com o proxy na frente, nunca com a porta exposta direto, porque os cabeçalhos `X-Forwarded-*` podem ser forjados.
+- **Atrás de um proxy que termina o TLS**, o perfil `prod` já usa `server.forward-headers-strategy=framework` (seção 36.5) para o Spring enxergar `https` (o `redirect_uri` do OAuth depende disso). Só ative com o proxy na frente, nunca com a porta exposta direto, porque os cabeçalhos `X-Forwarded-*` podem ser forjados.
 
-### 36.5 Em aberto (Parte 8)
+### 36.5 Hospedagem no Railway (A-76)
 
-- **Hospedagem, domínio e segredos de produção** (decisão do Breno, item 10.06): onde hospedar, se o front-end fica no mesmo site e qual a política de retenção de backups.
-- **Pipeline de implantação** (item 10.07): só depois da hospedagem escolhida. A parte independente (publicar a imagem no GitHub Container Registry depois do CI verde) também aguarda.
+- **Decisão (2026-12-29):** API e PostgreSQL no Railway (plano Hobby); front-end na Vercel, depois. O Railway constrói o `Dockerfile` da raiz direto do GitHub (deploy da `main`, com "Wait for CI" ligado, então só vai ao ar o que passou no CI). **Não há workflow de deploy, nem GHCR, nem token ou secret do Railway no GitHub**: o repositório não guarda nenhuma credencial de implantação.
+- **Perfil `prod`:** `server.port: ${PORT:8080}` (o Railway define `PORT`); `server.forward-headers-strategy: framework`, porque o proxy do Railway termina o TLS e sem isso o `redirect_uri` do OAuth sairia `http` (testado nos dois sentidos). Por isso a API **nunca** deve ficar acessível direto, só pelo domínio do Railway. Pool Hikari com no máximo 5 conexões (1 ociosa).
+- **Banco pela rede privada:** `DB_URL`, `DB_USER` e `DB_PASSWORD` são montados no painel com referências ao serviço Postgres (rede privada interna, sem TCP proxy público). Nenhum valor tem padrão no perfil.
+- **Custo:** heap limitado por `JAVA_OPTS` no `Dockerfile` (`-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError`; medido: com 512 MiB a imagem sobe usando cerca de 300 MiB). App Sleeping ligado, alerta de gasto US$ 5, limite rígido US$ 10, Agent em 0, e desligamento depois de cerca de 5 dias.
+- **App Sleeping:** o primeiro acesso depois de um período parado pode demorar cerca de 1 minuto e a primeira resposta pode ser um erro 502; o front-end deve tentar de novo. O Railway só põe para dormir um serviço sem tráfego de saída, e tráfego pela rede privada (inclusive consultas ao banco) conta como saída. A rotina diária de limpeza de refresh tokens (03:00 UTC) acorda o serviço uma vez por dia.
+- **Backup:** não há backup automático; ver RN-40 no `docs/03`.
+
+### 36.6 Em aberto (Parte 8)
+
+- **Passos manuais no Railway** (item 10.06, do Breno): criar o projeto, o domínio, o OAuth App de produção e as variáveis, conforme o roteiro. O front-end na Vercel e o domínio definitivo ficam para depois; até lá `FRONTEND_REDIRECT_URL` é provisório.
 - **Limite de requisições por usuário** em `complete`, `PUT solution` e `ci/refresh`, que consultam o GitHub (hoje só o `ci/refresh` tem intervalo mínimo, RN-41).
 - Verificar no cadastro de chamados, pelo GitHub, que o repositório é um template (seção 35.4).
 - Reautenticar para operações destrutivas, como a exclusão de conta (seção 35.4).
@@ -900,4 +908,5 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 | 2026-12-29 | Parte 8 (fase 10): documentação da API (A-72) e CORS (A-73), seção 36 |
 | 2026-12-29 | Health e logs seguros (fase 10): seção 36.3 e A-74 |
 | 2026-12-29 | Perfil `prod`, imagem Docker e Compose completo (fase 10): seção 36.4 e A-75; `redirect-url` passa a exigir URL http(s) |
-| 2026-12-29 | Entrega do backend (fase 10): pendências na seção 36.5 e conferência regra → teste |
+| 2026-12-29 | Entrega do backend (fase 10): pendências na seção 36.6 e conferência regra → teste |
+| 2026-12-29 | Hospedagem no Railway (fase 10): seção 36.5 e A-76; perfil `prod` com `PORT`, forward headers, pool e heap |
