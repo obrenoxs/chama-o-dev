@@ -90,6 +90,9 @@ spring:
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
   flyway:
     locations: classpath:db/migration
 app:
@@ -99,3 +102,6 @@ app:
     redirect-url: ${FRONTEND_REDIRECT_URL}
   docs:
     enabled: false
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
