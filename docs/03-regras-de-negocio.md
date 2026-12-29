@@ -87,13 +87,15 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 | ID | Regra | Status |
 |---|---|---|
 | RN-39 | Datas e horas são armazenadas em UTC. | Definida |
-| RN-40 | O usuário pode excluir a conta. A exclusão é **imediata e definitiva**, sem prazo de espera: apaga o `Usuario`, todos os seus `UsuarioChamado` e suas sessões (refresh tokens), e o perfil público deixa de existir. Os chamados do catálogo não são afetados, pois não são dados pessoais. Para evitar exclusão acidental, o usuário confirma digitando o próprio username (sem diferenciar maiúsculas); sem a confirmação correta nada é apagado. O cookie da sessão não é limpo por essa rota: o front-end chama em seguida `POST /api/auth/logout` e, se não chamar, o próximo `refresh` falha com 401 e limpa o cookie. O access token já emitido continua válido por até 15 minutos, mas sem efeito. A plataforma guarda só dados públicos do GitHub (RN-04); a retenção de backups do banco será definida na hospedagem (fase 10) e registrada aqui. | Definida |
+| RN-40 | O usuário pode excluir a conta. A exclusão é **imediata e definitiva**, sem prazo de espera: apaga o `Usuario`, todos os seus `UsuarioChamado` e suas sessões (refresh tokens), e o perfil público deixa de existir. Os chamados do catálogo não são afetados, pois não são dados pessoais. Para evitar exclusão acidental, o usuário confirma digitando o próprio username (sem diferenciar maiúsculas); sem a confirmação correta nada é apagado. O cookie da sessão não é limpo por essa rota: o front-end chama em seguida `POST /api/auth/logout` e, se não chamar, o próximo `refresh` falha com 401 e limpa o cookie. O access token já emitido continua válido por até 15 minutos, mas sem efeito. A plataforma guarda só dados públicos do GitHub (RN-04); o **backup** segue a estratégia abaixo (RN-42). | Definida |
+| RN-42 | **Backup e desligamento do banco (hospedagem no Railway).** Não existe backup automático. O único backup é um `pg_dump` **manual**, feito pelo mantenedor **antes** de apagar o banco no desligamento do ambiente (previsto para cerca de 5 dias depois da publicação). O arquivo fica só no computador do mantenedor (nunca no Git nem em nuvem pública) e contém apenas dados públicos do GitHub (RN-04) e o progresso dos usuários. Contas excluídas (RN-40) não estão nesse arquivo se a exclusão foi anterior ao dump; o dump é apagado em até **30 dias** depois do desligamento (prazo proposto, a confirmar pelo mantenedor). | Definida |
+| RN-43 | **Disponibilidade (App Sleeping).** Para controlar o custo, o serviço da API dorme quando fica sem tráfego. O primeiro acesso depois disso pode levar cerca de **1 minuto** para acordar, e a primeira resposta pode ser um erro 502; tentar de novo funciona. Isso vale também para o login. O front-end deve mostrar um estado de "acordando" e repetir a chamada, e a demonstração do projeto deve contar com isso. | Definida |
 
 ## 9. Resumo do que precisa de validação
 
 **A confirmar:** nenhuma.
 **Revogada:** RN-23.
-**Em aberto (decisão futura):** a política de retenção de backups (fase 10).
+**Em aberto (decisão futura):** confirmar o prazo de guarda do dump (RN-42).
 
 ## Histórico
 
@@ -107,3 +109,4 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 | 2026-12-28 | RN-40: fluxo definido (confirmação por username, exclusão imediata e definitiva, cookie limpo pelo logout do front-end); retenção de backups fica para a hospedagem |
 | 2026-12-28 | RN-38 definida (endpoint de administração); RN-37 detalhada (lista de `githubId` na configuração e claim `roles`) |
 | 2026-12-29 | RN-36 esclarecida: os metadados do `chamado.yml` são copiados pelo mantenedor para o endpoint de cadastro |
+| 2026-12-29 | RN-42 (backup manual antes do desligamento) e RN-43 (app dorme e acorda em cerca de 1 minuto) definidas com a hospedagem no Railway |

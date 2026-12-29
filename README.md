@@ -17,7 +17,7 @@ Plataforma para quem está começando e quer **praticar o dia a dia real de dese
 
 Você entende um código que não escreveu, lê a documentação, corrige um bug ou implementa uma feature sem quebrar o que já existe, e entrega o link da sua solução. Cada chamado concluído aparece no seu perfil público.
 
-> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. Falta publicar (hospedagem), construir o front-end e cadastrar os chamados. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
+> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); falta publicar, construir o front-end e cadastrar os chamados. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
 
 ## Sumário
 
@@ -274,7 +274,7 @@ Essa forma usa o perfil `prod`: sem dados de teste, sem documentação interativ
 | Perfil | Quando | O que muda |
 | --- | --- | --- |
 | `dev` (padrão) | Máquina local | Lê o `.env`, carrega dados de teste (`db/dev`), cookie sem `Secure`, documentação interativa ligada |
-| `prod` | Imagem Docker e hospedagem | Sem dados de teste, cookie `Secure`, documentação desligada, tudo vindo do ambiente |
+| `prod` | Imagem Docker e hospedagem | Sem dados de teste, cookie `Secure`, documentação desligada, tudo vindo do ambiente, porta por `PORT`, cabeçalhos do proxy (`X-Forwarded-*`) respeitados, pool de banco pequeno |
 | `test` | `./mvnw verify` | Banco descartável (Testcontainers) e valores falsos |
 
 ### Variáveis de ambiente
@@ -289,13 +289,25 @@ Essa forma usa o perfil `prod`: sem dados de teste, sem documentação interativ
 | `GITHUB_API_TOKEN` | Token fine-grained somente leitura de repositórios públicos, para ampliar o limite da API do GitHub | Não (limite menor) |
 | `ADMIN_GITHUB_IDS` | `githubId` dos mantenedores, separados por vírgula (vazio = ninguém) | Não |
 | `CORS_ALLOWED_ORIGINS` | Origens do front-end, só se ele ficar em **outro** site (vazio = sem CORS) | Não |
-| `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, só se um proxy termina o TLS na frente da API | Depende da hospedagem |
+| `PORT` | Porta HTTP (o Railway define; padrão 8080) | Não |
+| `JAVA_OPTS` | Opções da JVM (a imagem já limita o heap com `-XX:MaxRAMPercentage=60`) | Não |
 
 O `.env` está no `.gitignore` e **nunca** vai para o Git. Se um segredo for exposto, revogue e gere outro.
 
 ### Front-end e API no mesmo site (CORS)
 
 O recomendado é servir o front-end e a API sob o **mesmo site** (por exemplo `https://dominio/` e `https://dominio/api`, atrás de um proxy). O cookie do refresh token é `SameSite=Lax`, e o navegador **não o envia** em requisições entre sites diferentes; sem ele, a renovação do token falha. Por isso o CORS vem **desligado** (`CORS_ALLOWED_ORIGINS` vazia). Se for preciso, informe as origens exatas (sem `*`); a API então aceita credenciais só delas.
+
+### Publicação no Railway
+
+A API e o PostgreSQL ficam no Railway (plano Hobby); o front-end, na Vercel, depois. O Railway constrói o `Dockerfile` da raiz direto do GitHub a cada push na `main`, esperando o CI ficar verde ("Wait for CI"). **O repositório não guarda nenhuma credencial de deploy** (sem token nem secret do Railway no GitHub); os segredos de produção vivem só no painel de variáveis do Railway. O banco é acessado pela rede privada do projeto, sem acesso público.
+
+Pontos de atenção:
+
+- **App Sleeping:** o serviço dorme sem tráfego; o primeiro acesso depois disso pode levar cerca de 1 minuto (e a primeira resposta pode ser um erro 502).
+- **Sem backup automático:** antes de desligar, `pg_dump` manual (ver RN-40 no [`docs/03`](docs/03-regras-de-negocio.md)).
+- **Mesmo site:** a API em `*.up.railway.app` e o front-end em `*.vercel.app` são sites diferentes, e o cookie do refresh não vai entre eles; o front-end precisará de domínio próprio (subdomínios do mesmo domínio) ou de proxy. Decisão para a fase do front-end.
+- **Zero dados de teste em produção:** o catálogo começa vazio; os chamados entram por `POST /api/admin/tickets`.
 
 ### Testes
 
@@ -349,7 +361,8 @@ Tudo o que define o projeto está em [`docs/`](docs/).
 - [x] Fundação do backend (banco com Flyway, tratamento de erros, testes de arquitetura e CI)
 - [x] Módulos `user`, `ticket`, `github`, `authentication`, `progress` e `profile`
 - [x] Exclusão de conta, administração de chamados, documentação da API e imagem Docker
-- [ ] Hospedagem, domínio e segredos de produção, e pipeline de implantação
+- [x] Hospedagem decidida (Railway) e perfil `prod` pronto para ela
+- [ ] Publicar no Railway: domínio, OAuth App e segredos de produção (passos manuais)
 - [ ] Primeiro chamado e piloto de 9 chamados
 - [ ] Front-end e publicação (Vercel e Railway)
 - [ ] Catálogo de 60 chamados e lançamento
