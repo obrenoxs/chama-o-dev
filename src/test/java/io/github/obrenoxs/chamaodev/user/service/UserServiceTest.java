@@ -2,10 +2,14 @@ package io.github.obrenoxs.chamaodev.user.service;
 
 import io.github.obrenoxs.chamaodev.shared.exception.BusinessException;
 import io.github.obrenoxs.chamaodev.user.dto.UserResponse;
+import io.github.obrenoxs.chamaodev.user.dto.UserSummaryResponse;
 import io.github.obrenoxs.chamaodev.user.entity.User;
 import io.github.obrenoxs.chamaodev.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -18,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -121,5 +126,47 @@ public class UserServiceTest {
                     assertThat(ex.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
                     assertThat(ex.getCode()).isEqualTo("INVALID_TOKEN");
                 });
+    }
+
+    @Test
+    void findByUsername_shouldReturnTheSummaryWithoutGithubId() {
+        User user = new User(321L, "breno", "Breno", "https://avatar/1");
+        when(userRepository.findFirstByUsernameIgnoreCaseOrderByLastLoginAtDesc("Breno")).thenReturn(Optional.of(user));
+
+        UserSummaryResponse response = userService.findByUsername("Breno");
+
+        assertThat(response.username()).isEqualTo("breno");
+        assertThat(response.name()).isEqualTo("Breno");
+        assertThat(response.avatarUrl()).isEqualTo("https://avatar/1");
+    }
+
+    @Test
+    void findByUsername_shouldAnswer404WhenTheUsernameDoesNotExist() {
+        when(userRepository.findFirstByUsernameIgnoreCaseOrderByLastLoginAtDesc("ninguem")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.findByUsername("ninguem"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(ex.getCode()).isEqualTo("USER_NOT_FOUND");
+                });
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "a b", "a_b", "-.-", "breno%", "breno'; drop table app_user;--", "ünï", "a/b", "a..b",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
+    void findByUsername_shouldAnswer404WithoutTouchingTheDatabaseForNamesOutsideTheGitHubPattern(String username) {
+        assertThatThrownBy(() -> userService.findByUsername(username))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getCode()).isEqualTo("USER_NOT_FOUND"));
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void findByUsername_shouldAcceptAnExactly39CharacterName() {
+        String name = "a".repeat(39);
+        when(userRepository.findFirstByUsernameIgnoreCaseOrderByLastLoginAtDesc(name))
+                .thenReturn(Optional.of(new User(1L, name, null, null)));
+
+        assertThat(userService.findByUsername(name).username()).isEqualTo(name);
     }
 }

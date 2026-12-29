@@ -49,6 +49,22 @@ public interface UserTicketRepository extends JpaRepository<UserTicket, Long> {
     List<UserTicket> findByUserAndStatusOrderByCompletedAt(
             @Param("userId") Long userId, @Param("status") TicketStatus status);
 
+    @Query("""
+            select new io.github.obrenoxs.chamaodev.progress.repository.DifficultyCount(t.difficulty, count(ut))
+            from UserTicket ut join ut.ticket t
+            where ut.user.id = :userId and ut.status = io.github.obrenoxs.chamaodev.progress.enums.TicketStatus.COMPLETED
+            group by t.difficulty
+            """)
+    List<DifficultyCount> countCompletedByDifficulty(@Param("userId") Long userId);
+
+    @Query("""
+            select new io.github.obrenoxs.chamaodev.progress.repository.TypeCount(t.type, count(ut))
+            from UserTicket ut join ut.ticket t
+            where ut.user.id = :userId and ut.status = io.github.obrenoxs.chamaodev.progress.enums.TicketStatus.COMPLETED
+            group by t.type
+            """)
+    List<TypeCount> countCompletedByType(@Param("userId") Long userId);
+
     @Query(value = """
             select t from Ticket t
             where t.active = true and t.difficulty = :difficulty

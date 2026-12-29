@@ -24,21 +24,30 @@ public class User {
     @Column(updatable = false, nullable = false)
     private Instant createdAt;
 
+    @Column(nullable = false)
+    private Instant lastLoginAt;
+
     protected User() {
     }
 
     public User(Long githubId, String username, String name, String avatarUrl) {
+        this(githubId, username, name, avatarUrl, Instant.now());
+    }
+
+    public User(Long githubId, String username, String name, String avatarUrl, Instant now) {
         this.githubId = githubId;
         this.username = username;
         this.name = name;
         this.avatarUrl = avatarUrl;
-        this.createdAt = Instant.now();
+        this.createdAt = now;
+        this.lastLoginAt = now;
     }
 
-    public void updateProfile(String username, String name, String avatarUrl) {
+    public void updateProfile(String username, String name, String avatarUrl, Instant now) {
         this.username = username;
         this.name = name;
         this.avatarUrl = avatarUrl;
+        this.lastLoginAt = now;
     }
 
     public Long getId() {
@@ -63,5 +72,9 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getLastLoginAt() {
+        return lastLoginAt;
     }
 }

@@ -5,6 +5,8 @@ import io.github.obrenoxs.chamaodev.github.dto.GitHubRepositoryRef;
 import io.github.obrenoxs.chamaodev.github.exception.GitHubUnavailableException;
 import io.github.obrenoxs.chamaodev.github.exception.RepositoryNotFoundException;
 import io.github.obrenoxs.chamaodev.github.service.GitHubService;
+import io.github.obrenoxs.chamaodev.progress.dto.CompletedSummaryResponse;
+import io.github.obrenoxs.chamaodev.progress.dto.CompletedTicketResponse;
 import io.github.obrenoxs.chamaodev.progress.dto.UserTicketResponse;
 import io.github.obrenoxs.chamaodev.progress.entity.UserTicket;
 import io.github.obrenoxs.chamaodev.progress.enums.CiStatus;
@@ -35,6 +37,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.EnumMap;
+import java.util.Arrays;
 
 @Service
 public class ProgressService {
@@ -160,6 +165,35 @@ public class ProgressService {
         return records.stream()
                 .map(record -> UserTicketResponse.of(TicketSummaryResponse.from(record.getTicket()), record))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CompletedSummaryResponse getCompletedSummary(Long userId) {
+        List<CompletedTicketResponse> history = userTicketRepository
+                .findByUserAndStatusOrderByCompletedAt(userId, TicketStatus.COMPLETED).stream()
+                .map(ProgressService::toCompleted)
+                .toList();
+
+        Map<Difficulty, Long> byDifficulty = new EnumMap<>(Difficulty.class);
+        Arrays.stream(Difficulty.values()).forEach(d -> byDifficulty.put(d, 0L));
+        userTicketRepository.countCompletedByDifficulty(userId).forEach(c -> byDifficulty.put(c.difficulty(), c.total()));
+
+        Map<TicketType, Long> byType = new EnumMap<>(TicketType.class);
+        Arrays.stream(TicketType.values()).forEach(t -> byType.put(t, 0L));
+        userTicketRepository.countCompletedByType(userId).forEach(c -> byType.put(c.type(), c.total()));
+
+        List<String> tags = history.stream().flatMap(h -> h.tags().stream()).distinct().sorted().toList();
+        long total = byDifficulty.values().stream().mapToLong(Long::longValue).sum();
+        return new CompletedSummaryResponse(total, byDifficulty, byType, tags, history);
+    }
+
+    private static CompletedTicketResponse toCompleted(UserTicket record) {
+        TicketSummaryResponse ticket = TicketSummaryResponse.from(record.getTicket());
+        return new CompletedTicketResponse(
+                ticket.id(), ticket.title(), ticket.difficulty(), ticket.type(), ticket.tags(),
+                record.getStartedAt(), record.getCompletedAt(),
+                Duration.between(record.getStartedAt(), record.getCompletedAt()).getSeconds(),
+                record.getSolutionUrl(), record.getCiStatus());
     }
 
     private UserTicket findRecord(Long userId, Long ticketId) {
