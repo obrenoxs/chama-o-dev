@@ -7,6 +7,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +44,36 @@ class AuthenticatedUserJwtConverterTest {
                 .isInstanceOf(InvalidBearerTokenException.class);
         assertThatThrownBy(() -> converter.convert(jwt(Map.of("sub", "42", "username", " "))))
                 .isInstanceOf(InvalidBearerTokenException.class);
+    }
+
+    @Test
+    void convert_shouldTurnTheMaintainerRoleIntoAnAuthority() {
+        AbstractAuthenticationToken token = converter.convert(
+                jwt(Map.of("sub", "42", "username", "breno", "roles", List.of("MAINTAINER"))));
+
+        assertThat(token.getAuthorities()).extracting(Object::toString).containsExactly("ROLE_MAINTAINER");
+    }
+
+    @Test
+    void convert_shouldIgnoreUnknownRolesSoATokenCannotInventAuthorities() {
+        AbstractAuthenticationToken token = converter.convert(
+                jwt(Map.of("sub", "42", "username", "breno", "roles", List.of("ADMIN", "ROLE_MAINTAINER", "maintainer"))));
+
+        assertThat(token.getAuthorities()).isEmpty();
+    }
+
+    @Test
+    void convert_shouldGiveNoAuthorityForAnEmptyRolesClaim() {
+        assertThat(converter.convert(jwt(Map.of("sub", "42", "username", "breno", "roles", List.of()))).getAuthorities())
+                .isEmpty();
+    }
+
+    @Test
+    void convert_shouldGrantNothingForAMalformedRolesClaim() {
+        AbstractAuthenticationToken token = converter.convert(
+                jwt(Map.of("sub", "42", "username", "breno", "roles", Map.of("MAINTAINER", "true"))));
+
+        assertThat(token.getAuthorities()).isEmpty();
     }
 
     private static Jwt jwt(Map<String, Object> claims) {
