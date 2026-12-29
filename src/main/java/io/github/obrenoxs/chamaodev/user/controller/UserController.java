@@ -1,5 +1,8 @@
 package io.github.obrenoxs.chamaodev.user.controller;
 
+import io.github.obrenoxs.chamaodev.shared.config.ApiErrors;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.github.obrenoxs.chamaodev.shared.security.AuthenticatedUser;
 import io.github.obrenoxs.chamaodev.user.dto.DeleteAccountRequest;
 import io.github.obrenoxs.chamaodev.user.dto.UserResponse;
@@ -14,8 +17,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import static io.github.obrenoxs.chamaodev.shared.config.ApiErrorCode.*;
+
 @RestController
 @RequestMapping("/api/me")
+@Tag(name = "Conta", description = "Dados e exclusão da própria conta.")
+@SecurityRequirement(name = "bearerAuth")
 public class UserController {
 
     private final UserService userService;
@@ -24,11 +31,13 @@ public class UserController {
         this.userService = userService;
     }
 
+    @ApiErrors({USER_NOT_FOUND})
     @GetMapping
     public UserResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
         return userService.findById(user.id());
     }
 
+    @ApiErrors({USER_NOT_FOUND, ACCOUNT_DELETION_NOT_CONFIRMED, VALIDATION_ERROR})
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal AuthenticatedUser user,

@@ -1,6 +1,7 @@
 package io.github.obrenoxs.chamaodev.shared.config;
 
 import io.github.obrenoxs.chamaodev.shared.security.JsonSecurityErrorHandler;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -61,11 +62,17 @@ public class SecurityConfig {
     SecurityFilterChain loginFilterChain(HttpSecurity http,
                                          OAuth2UserService<OAuth2UserRequest, OAuth2User> userService,
                                          AuthenticationSuccessHandler successHandler,
-                                         AuthenticationFailureHandler failureHandler) throws Exception {
-        http.authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/oauth2/**", "/login/**", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        .anyRequest().denyAll())
+                                         AuthenticationFailureHandler failureHandler,
+                                         @Value("${app.docs.enabled:false}") boolean docsEnabled) throws Exception {
+        http.authorizeHttpRequests(authorize -> {
+                    authorize.requestMatchers("/oauth2/**", "/login/**", "/error").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
+                    if (docsEnabled) {
+                        authorize.requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
+                                .permitAll();
+                    }
+                    authorize.anyRequest().denyAll();
+                })
                 .oauth2Login(login -> login
                         .loginPage(LOGIN_START_URL)
                         .userInfoEndpoint(userInfo -> userInfo.userService(userService))

@@ -40,6 +40,14 @@ app:
     github-ids: ${ADMIN_GITHUB_IDS:}
   frontend:
     redirect-url: http://localhost:5173/auth/callback
+  docs:
+    enabled: false
+
+springdoc:
+  api-docs:
+    enabled: ${app.docs.enabled}
+  swagger-ui:
+    enabled: ${app.docs.enabled}
 
 ---
 spring:
@@ -56,3 +64,5 @@ spring:
 app:
   security:
     cookie-secure: false
+  docs:
+    enabled: true

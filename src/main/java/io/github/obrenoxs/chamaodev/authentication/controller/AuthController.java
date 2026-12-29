@@ -1,5 +1,7 @@
 package io.github.obrenoxs.chamaodev.authentication.controller;
 
+import io.github.obrenoxs.chamaodev.shared.config.ApiErrors;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import io.github.obrenoxs.chamaodev.authentication.config.AppSecurityProperties;
 import io.github.obrenoxs.chamaodev.authentication.dto.RefreshResponse;
 import io.github.obrenoxs.chamaodev.authentication.service.JwtService;
@@ -18,8 +20,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import static io.github.obrenoxs.chamaodev.shared.config.ApiErrorCode.*;
+
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Autenticação", description = "Renovação e encerramento de sessão. O login começa em /oauth2/authorization/github.")
 public class AuthController {
 
     private final RefreshTokenService refreshTokenService;
@@ -37,6 +42,7 @@ public class AuthController {
         this.roleResolver = roleResolver;
     }
 
+    @ApiErrors({INVALID_REFRESH_TOKEN})
     @PostMapping("/refresh")
     public ResponseEntity<RefreshResponse> refresh(
             @CookieValue(name = RefreshTokenCookies.NAME, required = false) String refreshToken,
