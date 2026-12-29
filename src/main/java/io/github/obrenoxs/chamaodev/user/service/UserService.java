@@ -27,6 +27,11 @@ public class UserService {
         }
     }
 
+    public User requireUser(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Token ausente ou inválido."));
+    }
+
     public UserResponse findById(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "Este perfil não existe"));
