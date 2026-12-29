@@ -841,7 +841,7 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 
 - Verificar no cadastro, pelo GitHub, que o repositório é mesmo um template (`isTemplate`).
 - Atualizar um chamado já cadastrado (título, descrição, tags) por endpoint.
-- Retenção de backups do banco (fase 10).
+- Retenção de backups do banco: decidir junto com a hospedagem (roteiro do item 10.06).
 - Reautenticar (login recente) para operações destrutivas, como a exclusão de conta.
 
 ## 36. Parte 8: Entrega do backend (fase 10)
@@ -873,6 +873,15 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 - **Compose:** `docker compose up -d` continua subindo só o banco. `docker compose --profile full up --build` sobe também o `app` (espera o banco ficar saudável, healthcheck em `/actuator/health`). O `app` monta o próprio `DB_URL` apontando para o serviço `db`, e recebe os demais valores do `.env` por `${VAR}`.
 - **Atrás de um proxy que termina o TLS**, defina `SERVER_FORWARD_HEADERS_STRATEGY=framework` para o Spring enxergar `https` (o `redirect_uri` do OAuth depende disso). Só ative com o proxy na frente, nunca com a porta exposta direto, porque os cabeçalhos `X-Forwarded-*` podem ser forjados.
 
+### 36.5 Em aberto (Parte 8)
+
+- **Hospedagem, domínio e segredos de produção** (decisão do Breno, item 10.06): onde hospedar, se o front-end fica no mesmo site e qual a política de retenção de backups.
+- **Pipeline de implantação** (item 10.07): só depois da hospedagem escolhida. A parte independente (publicar a imagem no GitHub Container Registry depois do CI verde) também aguarda.
+- **Limite de requisições por usuário** em `complete`, `PUT solution` e `ci/refresh`, que consultam o GitHub (hoje só o `ci/refresh` tem intervalo mínimo, RN-41).
+- Verificar no cadastro de chamados, pelo GitHub, que o repositório é um template (seção 35.4).
+- Reautenticar para operações destrutivas, como a exclusão de conta (seção 35.4).
+- Tag `backend-mvp`: criada pelo Breno depois do merge da fase 10 na `main`.
+
 ## Histórico
 
 | Data | Alteração |
@@ -891,3 +900,4 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 | 2026-12-29 | Parte 8 (fase 10): documentação da API (A-72) e CORS (A-73), seção 36 |
 | 2026-12-29 | Health e logs seguros (fase 10): seção 36.3 e A-74 |
 | 2026-12-29 | Perfil `prod`, imagem Docker e Compose completo (fase 10): seção 36.4 e A-75; `redirect-url` passa a exigir URL http(s) |
+| 2026-12-29 | Entrega do backend (fase 10): pendências na seção 36.5 e conferência regra → teste |
