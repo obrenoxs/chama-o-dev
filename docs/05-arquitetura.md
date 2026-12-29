@@ -96,14 +96,14 @@ dev.chamaodev
 ## 3. Regras de dependência entre módulos
 
 ```
-profile ───────▶ progress ───┬──▶ user
-                             ├──▶ ticket
-                             └──▶ github
+profile ──┬──▶ progress ───┬──▶ user
+          │                ├──▶ ticket
+          └──▶ user        └──▶ github
 
 authentication ──▶ user
 ```
 
-`user`, `ticket` e `github` **não dependem de nenhum outro módulo**. As regras:
+`user`, `ticket` e `github` **não dependem de nenhum outro módulo**. O `profile` usa só `user` e `progress`; ninguém depende do `profile`. O `ArchitectureTest` confere tudo isso. As regras:
 
 1. **Sem ciclos.** Se o módulo A depende de B, B nunca pode depender de A.
 2. **Dentro do módulo:** `controller → service → repository`. O controller nunca acessa o repository direto.
@@ -749,6 +749,49 @@ A numeração começa em A-46 porque A-37 a A-45 já foram usadas pela Parte 3.
 - `complete` e `PUT solution` consultam o GitHub a cada chamada, sem limite por usuário (só o `ci/refresh` tem o intervalo de 1 minuto). Avaliar um limite de taxa para proteger a cota do token.
 - A plataforma confere que o repositório veio do template, mas não quem o criou.
 
+## 34. Parte 6: Perfil público (módulo `profile`)
+
+Implementada na fase 8. O `profile` **não tem tabela nem repository**: só junta o que `user` e `progress` já sabem.
+
+```
+GET /api/profiles/{username}          (público, sem token)
+  ProfileController ─▶ ProfileService
+        1. UserService.findByUsername        ─▶ UserSummaryResponse(id, username, name, avatarUrl)
+        2. ProgressService.getCompletedSummary(id) ─▶ totais, tags e histórico (só COMPLETED)
+        3. monta ProfileResponse (username, name, avatarUrl, stats, history); o id interno não sai
+```
+
+### 34.1 O que o perfil mostra
+
+- `stats`: `totalCompleted`, `byDifficulty` e `byType` (sempre com **todas** as chaves, com zero quando não há), `tags` (união dos concluídos, sem repetição, em ordem alfabética). Tudo calculado na hora, nada gravado.
+- `history`: um item por chamado concluído, do mais recente para o mais antigo, com `durationSeconds` (= `completedAt - startedAt`). Chamados desativados continuam nele. Sem paginação no MVP.
+- Chamados `IN_PROGRESS` nunca aparecem. Nunca saem `id` interno nem `githubId`.
+- Quem não concluiu nada recebe 200 com zeros e listas vazias. Perfil inexistente: 404 `USER_NOT_FOUND`.
+
+### 34.2 Troca de nome no GitHub e `last_login_at`
+
+O `username` só é atualizado no nosso banco quando a pessoa **loga**. Se A trocou de nome no GitHub e não logou de novo, e B passou a usar o nome antigo de A, duas linhas têm o mesmo `username`. Não criamos `UNIQUE` em `username`: ele quebraria o login de B. Em vez disso, `app_user.last_login_at` (migração `V5`, atualizado a cada login) desempata: **vale o login mais recente** (e, em empate, o maior `id`).
+
+A busca é sem diferenciar maiúsculas, com `lower(username) = lower(?)`, e o índice `idx_app_user_username_lower` está sobre a mesma expressão (o `IgnoreCase` derivado do Spring Data usaria `upper`, que não aproveitaria o índice). Nomes fora do padrão do GitHub (`[A-Za-z0-9-]{1,39}`) dão 404 **sem consultar o banco**.
+
+### 34.3 Decisões da Parte 6
+
+| # | Decisão |
+|---|---|
+| A-56 | `profile` usa só o service de `user` e o de `progress`; `progress` e `user` não conhecem `profile` (regras no `ArchitectureTest`) |
+| A-57 | `app_user.last_login_at` e índice `lower(username)` (`V5`); sem unicidade em `username`; vale o login mais recente |
+| A-58 | `UserService.findByUsername` devolve `UserSummaryResponse` (com `id`), usado **só entre módulos**; nunca sai de um controller |
+| A-59 | Nome fora do padrão do GitHub é 404 sem consultar o banco |
+| A-60 | O DTO público do perfil é **próprio** (não reaproveita o do `progress`) e usa `String` para nível e tipo, para o `profile` não depender de `ticket` e o contrato público não mudar com DTOs internos |
+| A-61 | O resumo vem de `ProgressService.getCompletedSummary`: contagens no banco (`group by`), mapas completos com zeros, tags e histórico em memória a partir de uma consulta com `join fetch` |
+| A-62 | `UserWriter` passa a usar o `Clock` e `User.updateProfile` recebe o instante do login |
+
+### 34.4 Em aberto (Parte 6)
+
+- O total e o histórico vêm de consultas separadas; uma conclusão entre elas poderia deixá-los diferentes por um instante.
+- Histórico sem paginação: avaliar quando alguém tiver muitos concluídos.
+- Confirmar com `EXPLAIN`, em um banco com volume, que a busca por `username` usa o índice.
+
 ## Histórico
 
 | Data | Alteração |
@@ -762,3 +805,4 @@ A numeração começa em A-46 porque A-37 a A-45 já foram usadas pela Parte 3.
 | 2026-12-28 | Parte 3 implementada (módulo `authentication`): propriedades, peças no Spring, duas cadeias de segurança, rotas, decisões A-37 a A-45 e seção 22 atualizada. FK de `refresh_token` aponta para `app_user` |
 | 2026-12-26 | Módulo `github` implementado: pacotes `config` e `exception`, campo `isTemplate`, propriedade `github.api.workflow-file`, tradução de respostas (A-35, A-36) e validação com a API real (seção 32) |
 | 2026-12-28 | Parte 5 implementada (módulo `progress`, fase 7): `UserTicketWriter`, rotas de `/api/me/tickets`, decisões A-46 a A-55, código `TICKET_CONCURRENT_UPDATE` e correção da seção 28 (o refresh faz duas chamadas ao GitHub) |
+| 2026-12-28 | Parte 6 implementada (módulo `profile`, fase 8): perfil público, `last_login_at` e índice `lower(username)` (`V5`), decisões A-56 a A-62 e diagrama da seção 3 atualizado |
