@@ -47,6 +47,7 @@ public class ProgressService {
     private static final Duration CI_REFRESH_COOLDOWN = Duration.ofMinutes(1);
     private static final Logger log = LoggerFactory.getLogger(ProgressService.class);
     private static final String UNIQUE_USER_TICKET = "uq_user_ticket_user_id_ticket_id";
+    private static final String FOREIGN_KEY_USER = "user_ticket_user_id_fkey";
 
     private final UserService userService;
     private final TicketService ticketService;
@@ -80,8 +81,11 @@ public class ProgressService {
         try {
             saved = userTicketWriter.start(user, ticketId, clock.instant());
         } catch (DataIntegrityViolationException e) {
-            if (violatesUniqueUserTicket(e)) {
+            if (violates(e, UNIQUE_USER_TICKET)) {
                 throw alreadyStarted();
+            }
+            if (violates(e, FOREIGN_KEY_USER)) {
+                throw new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Token ausente ou inválido.");
             }
             throw e;
         }
@@ -237,9 +241,9 @@ public class ProgressService {
                 ticket.type(), ticket.difficulty(), ticket.tags());
     }
 
-    private static boolean violatesUniqueUserTicket(Throwable error) {
+    private static boolean violates(Throwable error, String constraint) {
         for (Throwable current = error; current != null; current = current.getCause()) {
-            if (current.getMessage() != null && current.getMessage().contains(UNIQUE_USER_TICKET)) {
+            if (current.getMessage() != null && current.getMessage().contains(constraint)) {
                 return true;
             }
         }

@@ -144,6 +144,21 @@ class ProgressServiceTest {
     }
 
     @Test
+    void start_shouldAnswer401WhenTheAccountIsDeletedBetweenTheCheckAndTheInsert() {
+        when(userService.requireUser(USER_ID)).thenReturn(user);
+        when(ticketService.get(TICKET_ID)).thenReturn(detail);
+        when(userTicketWriter.start(user, TICKET_ID, NOW)).thenThrow(new DataIntegrityViolationException(
+                "could not execute statement",
+                new RuntimeException("ERROR: insert or update on table \"user_ticket\" violates foreign key constraint \"user_ticket_user_id_fkey\"")));
+
+        assertThatThrownBy(() -> service.start(USER_ID, TICKET_ID))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                    assertThat(ex.getCode()).isEqualTo("INVALID_TOKEN");
+                });
+    }
+
+    @Test
     void start_shouldAnswer401WithoutTouchingTheTicketWhenTheAccountNoLongerExists() {
         when(userService.requireUser(USER_ID)).thenThrow(
                 new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Token ausente ou inválido."));
