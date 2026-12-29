@@ -865,6 +865,14 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 - **Regra de logs:** nunca registrar token de acesso, refresh token (nem o hash), `client_secret`, cabeçalho `Authorization`, valor de cookie, corpo de requisição, query string ou senha do banco. Hoje há 6 pontos de log (`GlobalExceptionHandler`, `OAuth2LoginFailureHandler`, `ProgressService`, `GitHubClient`, `RefreshTokenService` duas vezes), e só registram caminho (sem query), id de usuário, contagens e nome de classe da exceção. Quem adicionar um log novo segue a regra; o `SafeLoggingIntegrationTest` e o `GitHubClientTest` capturam os logs (appender do Logback) com valores falsos e provam que nada disso aparece.
 - Risco aceito: o `GlobalExceptionHandler` registra o stack trace da exceção inesperada, cuja mensagem vem do nosso código e das bibliotecas, nunca da requisição.
 
+### 36.4 Perfil `prod`, imagem e Compose completo (A-75)
+
+- **Perfil `prod`** (`SPRING_PROFILES_ACTIVE=prod`, já definido na imagem): Flyway só com `db/migration` (nada de `db/dev`, então nenhum dado de teste), `cookie-secure: true`, documentação da API desligada, `health` sem detalhes. `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` e `FRONTEND_REDIRECT_URL` vêm do ambiente **sem valor padrão**: a aplicação não sobe se faltarem. Não há nível de log definido no perfil.
+- **Cuidado com `${VAR}` sem valor:** o Spring não falha por placeholder não resolvido, ele grava o texto `${VAR}` na propriedade. Por isso `app.frontend.redirect-url` agora exige uma URL `http(s)` (`@Pattern`), e o `jwt-secret` já exige Base64 de pelo menos 32 bytes. Variável nova e obrigatória precisa de uma validação que rejeite o texto literal.
+- **Imagem** (`Dockerfile`, vários estágios): build com JDK 25 e Maven Wrapper (`package -DskipTests`; os testes rodam no CI), execução com JRE 25, usuário **não root** (`app`, uid 10001), `curl` instalado só para o healthcheck. O `.dockerignore` exclui `.env*`, `.git`, `target`, `.claude`, `.idea`, `http` (arquivos locais com token), `docs` e outros. A imagem não contém `.env` nem segredo; só `SPRING_PROFILES_ACTIVE=prod` no ambiente.
+- **Compose:** `docker compose up -d` continua subindo só o banco. `docker compose --profile full up --build` sobe também o `app` (espera o banco ficar saudável, healthcheck em `/actuator/health`). O `app` monta o próprio `DB_URL` apontando para o serviço `db`, e recebe os demais valores do `.env` por `${VAR}`.
+- **Atrás de um proxy que termina o TLS**, defina `SERVER_FORWARD_HEADERS_STRATEGY=framework` para o Spring enxergar `https` (o `redirect_uri` do OAuth depende disso). Só ative com o proxy na frente, nunca com a porta exposta direto, porque os cabeçalhos `X-Forwarded-*` podem ser forjados.
+
 ## Histórico
 
 | Data | Alteração |
@@ -882,3 +890,4 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 | 2026-12-28 | Parte 7 (fase 9): exclusão de conta, mantenedores e endpoints de administração; decisões A-63 a A-71; A-42 substituída; seções 7.2, 7.4, 9, 11, 13, 18 e 22 atualizadas |
 | 2026-12-29 | Parte 8 (fase 10): documentação da API (A-72) e CORS (A-73), seção 36 |
 | 2026-12-29 | Health e logs seguros (fase 10): seção 36.3 e A-74 |
+| 2026-12-29 | Perfil `prod`, imagem Docker e Compose completo (fase 10): seção 36.4 e A-75; `redirect-url` passa a exigir URL http(s) |
