@@ -28,6 +28,7 @@ Monólito modular: `user`, `ticket`, `progress`, `profile`, `authentication`, `g
 - Propriedades: `@ConfigurationProperties` em `record` com `@Validated`. Nunca imprimir segredo no `toString()`.
 - Erros da API: `BusinessException` (`shared.exception`) com status e `code`; formato `timestamp, status, code, message, path`. Exceções técnicas (como as do módulo `github`) não carregam status HTTP nem código de API: quem as captura converte.
 - `@Transactional` onde há escrita. `open-in-view` está desligado (relacionamentos `LAZY` só dentro da transação) e lançar exceção desfaz a transação: quando um efeito precisa permanecer, devolva um resultado em vez de lançar.
+- Fluxo que chama API externa (GitHub): nada de transação aberta durante a chamada. Leia e valide sem transação e grave num writer de transação curta (`UserTicketWriter`, `UserWriter`) que reconfere o estado; traduza os erros de concorrência fora dela.
 
 ## Testes
 JUnit 5, AssertJ e Mockito. Integração: estenda `IntegrationTestBase` (Testcontainers, perfil `test`). Todo item com regra de negócio ou segurança tem teste, incluindo o caminho do erro e do ataque, não só o feliz. Quando a regra depender de concorrência, teste com várias threads de verdade (`CyclicBarrier`). O que precisa sobreviver a uma transação se confere por outra conexão (`JdbcTemplate`).

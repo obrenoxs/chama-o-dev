@@ -38,7 +38,7 @@ public class TicketService {
             pageTicket = ticketRepository.findByActiveTrueAndDifficultyAndTypeOrderById(difficulty, type, pageable);
         }
 
-        Page<TicketSummaryResponse> responses = pageTicket.map(this::toSummary);
+        Page<TicketSummaryResponse> responses = pageTicket.map(TicketSummaryResponse::from);
         return PageResponse.from(responses);
     }
 
@@ -50,15 +50,12 @@ public class TicketService {
         return toDetail(ticket);
     }
 
-    private TicketSummaryResponse toSummary(Ticket ticket) {
-        return new TicketSummaryResponse(
-                ticket.getId(),
-                ticket.getTitle(),
-                ticket.getShortDescription(),
-                ticket.getType(),
-                ticket.getDifficulty(),
-                tagNames(ticket)
-        );
+    @Transactional(readOnly = true)
+    public TicketDetailResponse getIncludingInactive(Long id) {
+        Ticket ticket = ticketRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND", "Este chamado não existe"));
+
+        return toDetail(ticket);
     }
 
     private TicketDetailResponse toDetail(Ticket ticket) {

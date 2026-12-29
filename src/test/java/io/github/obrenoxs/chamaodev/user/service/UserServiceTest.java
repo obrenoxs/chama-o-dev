@@ -104,4 +104,22 @@ public class UserServiceTest {
                     assertThat(ex.getCode()).isEqualTo("USER_NOT_FOUND");
                 });
     }
+
+    @Test
+    void requireUser_shouldReturnTheEntityWhenItExists() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThat(userService.requireUser(1L)).isSameAs(user);
+    }
+
+    @Test
+    void requireUser_shouldAnswerInvalidTokenWhenTheAccountNoLongerExists() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.requireUser(99L))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                    assertThat(ex.getCode()).isEqualTo("INVALID_TOKEN");
+                });
+    }
 }

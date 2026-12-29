@@ -240,6 +240,7 @@ O campo `code` é estável e pensado para quem consome a API. O texto de `messag
 | `TICKET_ALREADY_STARTED` | 409 | RN-13, RN-14 |
 | `TICKET_NOT_IN_PROGRESS` | 409 | RN-16 |
 | `TICKET_NOT_COMPLETED` | 409 | RN-25 |
+| `TICKET_CONCURRENT_UPDATE` | 409 | Duas alterações simultâneas no mesmo registro (conflito de `@Version`) em `PUT .../solution` ou `ci/refresh` |
 | `INVALID_REPOSITORY_URL` | 422 | RN-20 |
 | `REPOSITORY_NOT_FOUND_OR_PRIVATE` | 422 | RN-21 |
 | `REPOSITORY_NOT_FROM_TEMPLATE` | 422 | RN-22 |
@@ -617,8 +618,8 @@ Quem conclui logo depois de dar o *push* costuma encontrar o CI ainda rodando, e
 
 1. O `UserTicket` precisa estar `COMPLETED` (senão 409).
 2. Se `ciCheckedAt` tem menos de 1 minuto, responde 429 `CI_REFRESH_TOO_SOON`.
-3. Repete só a chamada de CI (passo 4 acima), usando o link já salvo.
-4. Grava o novo `ciStatus` e `ciCheckedAt`. Se o GitHub falhar, mantém o valor anterior e responde 503.
+3. Faz **duas** chamadas ao GitHub, usando o link já salvo: `GET /repos/{owner}/{repo}` (para obter o `default_branch` atual, que pode ter mudado) e depois a leitura do CI (passo 4 acima).
+4. Grava o novo `ciStatus` e `ciCheckedAt`. Se o GitHub falhar (indisponível), mantém o valor anterior e responde 503. Se o repositório sumiu, ficou privado ou não há nenhum run concluído, grava `UNAVAILABLE` e responde 200.
 
 O intervalo de 1 minuto protege o limite de requisições do GitHub (seção 29). Quando o front-end estiver pronto, o botão "atualizar selo" pode mostrar esse tempo de espera.
 
@@ -691,6 +692,63 @@ Conclusões:
 - Os campos usados pelo módulo (`full_name`, `private`, `default_branch`, `is_template`, `template_repository.full_name`, `workflow_runs[].status` e `conclusion`) existem com os nomes esperados.
 - O princípio do menor privilégio foi verificado na prática: o token da plataforma não acessa o repositório privado de soluções.
 
+## 33. Parte 5: Progresso do usuário (módulo `progress`)
+
+Implementada na fase 7. O `ProgressService` junta `user`, `ticket` e `github` e guarda o `UserTicket` (tabela `user_ticket`, migração `V4`).
+
+### 33.1 O registro `UserTicket`
+
+- Estados: `IN_PROGRESS` e `COMPLETED`. Quem muda o estado é a própria entidade, por métodos com nome de regra (`start`, `complete`, `updateSolution`, `updateCi`), que recusam transições inválidas.
+- O banco repete as regras como segunda barreira: `UNIQUE (user_id, ticket_id)`, `CHECK` do estado, do selo de CI, de "em andamento" (sem dados de conclusão) e de "concluído" (link, selo, datas e `completed_at >= started_at`).
+- `@Version` protege contra alterações simultâneas.
+
+### 33.2 O `UserTicketWriter` (transação curta)
+
+O `ProgressService` **não** é `@Transactional` nos fluxos de escrita. Ele lê o contexto, valida e consulta o GitHub **sem transação**, e só então chama o `UserTicketWriter`, que abre uma transação curta: recarrega o registro, confere o estado de novo, chama o método da entidade e grava. Os erros de concorrência são traduzidos **fora** da transação, porque lançar exceção dentro dela a desfaz.
+
+```
+complete / updateSolution / refreshCi
+  1. busca o registro do usuário do token ──── não existe ─▶ 404 TICKET_NOT_FOUND
+  2. confere o estado ───────────────────────── errado ───▶ 409
+  3. (refreshCi) confere o intervalo ────────── < 1 min ──▶ 429
+  4. valida o link e consulta o GitHub (sem transação)
+  5. writer: transação curta, reconfere o estado e grava
+  6. fora da transação: conflito de estado ou de @Version ─▶ 409
+```
+
+### 33.3 Rotas e erros
+
+| Rota | Sucesso | Erros principais |
+|---|---|---|
+| `GET /api/me/tickets/available` | 200 | 400 |
+| `GET /api/me/tickets?status=` | 200 | 400 |
+| `POST /{id}/start` | 201 | 404, 409 `TICKET_ALREADY_STARTED` |
+| `POST /{id}/complete` | 200 | 400, 404, 409 `TICKET_NOT_IN_PROGRESS`, 422, 503 |
+| `PUT /{id}/solution` | 200 | 400, 404, 409 `TICKET_NOT_COMPLETED` ou `TICKET_CONCURRENT_UPDATE`, 422, 503 |
+| `POST /{id}/ci/refresh` | 200 | 404, 409 `TICKET_NOT_COMPLETED`, 429, 503 |
+
+### 33.4 Decisões da Parte 5
+
+A numeração começa em A-46 porque A-37 a A-45 já foram usadas pela Parte 3.
+
+| # | Decisão |
+|---|---|
+| A-46 | Escritas do `progress` passam por um `UserTicketWriter` com transação curta; o service não é `@Transactional` nesses fluxos |
+| A-47 | "O estado mudou entre a leitura e a gravação" é uma exceção interna própria (`UserTicketStateChangedException`), nunca `IllegalStateException`, para um bug não virar 409 |
+| A-48 | Chamado desativado ainda pode ser concluído, editado e atualizado por quem já o iniciou: `TicketService.getIncludingInactive` |
+| A-49 | Conflito de `@Version` vira 409 `TICKET_NOT_IN_PROGRESS` em `complete` e 409 `TICKET_CONCURRENT_UPDATE` em `PUT solution` e `ci/refresh` |
+| A-50 | O registro é sempre buscado pelo usuário do token: o de outra pessoa dá o mesmo 404 de "não existe" (RN-06) |
+| A-51 | `ci/refresh` faz duas chamadas ao GitHub; falha do GitHub mantém o valor e dá 503; repositório sumido, privado ou sem run grava `UNAVAILABLE`; `ciCheckedAt` é o instante depois das chamadas; exatamente 60 s já é permitido |
+| A-52 | A violação de unicidade é reconhecida pelo nome da constraint (`uq_user_ticket_user_id_ticket_id`) e traduzida fora da transação |
+| A-53 | `PUT solution` atualiza `completedAt` e `ciCheckedAt` para agora e nunca muda `startedAt`; reenviar o mesmo link é aceito |
+| A-54 | `solutionUrl` aceita no máximo 300 caracteres e não pode ser vazio |
+| A-55 | `CiStatusMapper`: só `success` é `PASSING`; `failure`, `timed_out` e `startup_failure` são `FAILING`; o resto é `UNAVAILABLE` |
+
+### 33.5 Em aberto (Parte 5)
+
+- `complete` e `PUT solution` consultam o GitHub a cada chamada, sem limite por usuário (só o `ci/refresh` tem o intervalo de 1 minuto). Avaliar um limite de taxa para proteger a cota do token.
+- A plataforma confere que o repositório veio do template, mas não quem o criou.
+
 ## Histórico
 
 | Data | Alteração |
@@ -703,3 +761,4 @@ Conclusões:
 | 2026-12-09 | Parte 4: integração com a API do GitHub (seções 23 a 31). Endpoint de atualização do selo, código 429 e ajustes de front-end |
 | 2026-12-28 | Parte 3 implementada (módulo `authentication`): propriedades, peças no Spring, duas cadeias de segurança, rotas, decisões A-37 a A-45 e seção 22 atualizada. FK de `refresh_token` aponta para `app_user` |
 | 2026-12-26 | Módulo `github` implementado: pacotes `config` e `exception`, campo `isTemplate`, propriedade `github.api.workflow-file`, tradução de respostas (A-35, A-36) e validação com a API real (seção 32) |
+| 2026-12-28 | Parte 5 implementada (módulo `progress`, fase 7): `UserTicketWriter`, rotas de `/api/me/tickets`, decisões A-46 a A-55, código `TICKET_CONCURRENT_UPDATE` e correção da seção 28 (o refresh faz duas chamadas ao GitHub) |

@@ -20,3 +20,6 @@ HELP.md
 # Claude Code
 .claude/settings.local.json
 .claude/relatorios/
+
+# Tokens locais do HTTP Client (nunca versionar)
+http/http-client.private.env.json
