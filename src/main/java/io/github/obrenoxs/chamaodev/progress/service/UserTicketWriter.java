@@ -36,6 +36,13 @@ public class UserTicketWriter {
         return repository.saveAndFlush(userTicket);
     }
 
+    @Transactional
+    public UserTicket updateSolution(Long userId, Long ticketId, String solutionUrl, CiStatus ci, Instant now) {
+        UserTicket userTicket = load(userId, ticketId, TicketStatus.COMPLETED);
+        userTicket.updateSolution(solutionUrl, ci, now);
+        return repository.saveAndFlush(userTicket);
+    }
+
     private UserTicket load(Long userId, Long ticketId, TicketStatus expected) {
         UserTicket userTicket = repository.findByUserIdAndTicketId(userId, ticketId)
                 .orElseThrow(() -> new UserTicketStateChangedException("The user ticket no longer exists"));

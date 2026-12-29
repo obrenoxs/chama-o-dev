@@ -85,4 +85,30 @@ class UserTicketWriterIntegrationTest extends IntegrationTestBase {
         assertThatThrownBy(() -> writer.complete(user.getId(), 1L, URL, CiStatus.PASSING, Instant.now()))
                 .isInstanceOf(UserTicketStateChangedException.class);
     }
+
+    @Test
+    void updateSolution_shouldChangeLinkAndCompletionDateKeepingTheStartDate() {
+        writer.start(user, 1L, Instant.parse("2026-01-01T10:00:00Z"));
+        writer.complete(user.getId(), 1L, URL, CiStatus.FAILING, Instant.parse("2026-01-01T12:00:00Z"));
+
+        writer.updateSolution(user.getId(), 1L, "https://github.com/breno/v2", CiStatus.PASSING,
+                Instant.parse("2026-01-03T09:00:00Z"));
+
+        Map<String, Object> row = jdbc.queryForMap("select * from user_ticket where user_id = ?", user.getId());
+        assertThat(row.get("solution_url")).isEqualTo("https://github.com/breno/v2");
+        assertThat(row.get("ci_status")).isEqualTo("PASSING");
+        assertThat(row.get("started_at").toString()).startsWith("2026-01-01");
+        assertThat(row.get("completed_at").toString()).startsWith("2026-01-03");
+        assertThat(row.get("version")).isEqualTo(2L);
+    }
+
+    @Test
+    void updateSolution_shouldRefuseARecordThatIsStillInProgress() {
+        writer.start(user, 1L, Instant.parse("2026-01-01T10:00:00Z"));
+
+        assertThatThrownBy(() -> writer.updateSolution(user.getId(), 1L, URL, CiStatus.PASSING, Instant.now()))
+                .isInstanceOf(UserTicketStateChangedException.class);
+        assertThat(jdbc.queryForObject("select status from user_ticket where user_id = ?", String.class, user.getId()))
+                .isEqualTo("IN_PROGRESS");
+    }
 }

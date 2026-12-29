@@ -85,15 +85,31 @@ public class ProgressService {
             throw notInProgress();
         }
 
-        TicketDetailResponse ticket = ticketService.getIncludingInactive(ticketId);
-        ValidatedSolution solution = solutionValidator.validate(solutionUrl, ticket.templateRepositoryUrl());
-        CiStatus ci = readCi(solution.ref(), solution.defaultBranch());
-
+        CheckedSolution checked = checkSolution(ticketId, solutionUrl);
         try {
-            UserTicket saved = userTicketWriter.complete(userId, ticketId, solution.normalizedUrl(), ci, clock.instant());
-            return UserTicketResponse.of(summaryOf(ticket), saved);
+            UserTicket saved = userTicketWriter.complete(
+                    userId, ticketId, checked.solution().normalizedUrl(), checked.ci(), clock.instant());
+            return UserTicketResponse.of(summaryOf(checked.ticket()), saved);
         } catch (UserTicketStateChangedException | OptimisticLockingFailureException e) {
             throw notInProgress();
+        }
+    }
+
+    public UserTicketResponse updateSolution(Long userId, Long ticketId, String solutionUrl) {
+        UserTicket current = findRecord(userId, ticketId);
+        if (current.getStatus() != TicketStatus.COMPLETED) {
+            throw notCompleted();
+        }
+
+        CheckedSolution checked = checkSolution(ticketId, solutionUrl);
+        try {
+            UserTicket saved = userTicketWriter.updateSolution(
+                    userId, ticketId, checked.solution().normalizedUrl(), checked.ci(), clock.instant());
+            return UserTicketResponse.of(summaryOf(checked.ticket()), saved);
+        } catch (UserTicketStateChangedException e) {
+            throw notCompleted();
+        } catch (OptimisticLockingFailureException e) {
+            throw concurrentUpdate();
         }
     }
 
@@ -123,6 +139,12 @@ public class ProgressService {
         return userTicketRepository.findByUserIdAndTicketId(userId, ticketId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND",
                         "Este chamado não existe ou você ainda não o iniciou"));
+    }
+
+    private CheckedSolution checkSolution(Long ticketId, String solutionUrl) {
+        TicketDetailResponse ticket = ticketService.getIncludingInactive(ticketId);
+        ValidatedSolution solution = solutionValidator.validate(solutionUrl, ticket.templateRepositoryUrl());
+        return new CheckedSolution(ticket, solution, readCi(solution.ref(), solution.defaultBranch()));
     }
 
     private CiStatus readCi(GitHubRepositoryRef ref, String defaultBranch) {
@@ -155,5 +177,18 @@ public class ProgressService {
     private static BusinessException notInProgress() {
         return new BusinessException(HttpStatus.CONFLICT, "TICKET_NOT_IN_PROGRESS",
                 "Este chamado não está em andamento para você");
+    }
+
+    private static BusinessException notCompleted() {
+        return new BusinessException(HttpStatus.CONFLICT, "TICKET_NOT_COMPLETED",
+                "Este chamado ainda não foi concluído por você");
+    }
+
+    private static BusinessException concurrentUpdate() {
+        return new BusinessException(HttpStatus.CONFLICT, "TICKET_CONCURRENT_UPDATE",
+                "O chamado foi alterado em outra requisição. Tente novamente.");
+    }
+
+    private record CheckedSolution(TicketDetailResponse ticket, ValidatedSolution solution, CiStatus ci) {
     }
 }
