@@ -16,6 +16,7 @@ Objetivo: backend pronto para o front-end consumir e para ser publicado. Documen
 5. **Cobertura (JaCoCo):** use a versão mais recente com suporte a Java 25 (confirme nas notas de versão). Primeiro **meça**; depois defina uma regra mínima de cobertura de linhas **por pacote** de `progress.service` e `authentication.service` pouco abaixo do medido (arredondado), para o build proteger contra regressões sem falhar à toa. Exclua `dto`, `config`, `package-info` e a classe `main`. Relate os números reais.
 6. **Logs:** nenhum log pode conter token de acesso, refresh token, `client_secret`, cabeçalho `Authorization`, valor de cookie ou senha do banco. Revise **todos** os pontos de log (`grep` por `log.`), e prove com um teste que captura os logs (appender do Logback) durante os fluxos de reuso de refresh token, erro 401 do GitHub e falha de login, usando valores falsos conhecidos e conferindo que eles não aparecem.
 7. **Entrega:** a tag `backend-mvp` é criada **depois do merge** na `main`. O Claude Code só prepara o comando (`git tag -a backend-mvp -m "..."` e `git push origin backend-mvp`) para o Breno rodar.
+8. **Hospedagem (decidida pelo Breno em 2026-12-29):** backend e PostgreSQL no **Railway** (plano Hobby); front-end na **Vercel**, depois. O Railway constrói o `Dockerfile` da raiz direto do GitHub (deploy da `main`, com "Wait for CI" ligado). **Sem GHCR** e **sem token ou secret do Railway no GitHub**: o repositório não guarda nenhuma credencial de deploy. Perfil `prod` para o Railway: porta por `${PORT:8080}`; `server.forward-headers-strategy=framework` (o proxy do Railway termina o TLS, e o `redirect_uri` do OAuth precisa sair `https`); `cookie-secure`; sem `db/dev`; `health` sem detalhes. Datasource só por `DB_URL`, `DB_USER`, `DB_PASSWORD`, sem valor padrão, montados no painel com referências ao serviço Postgres pela **rede privada** (sem TCP proxy público). Para segurar o custo: heap limitado no `Dockerfile` e pool Hikari pequeno. App Sleeping ligado; limites de gasto (alerta US$ 5, hard limit US$ 10, Agent em 0); desligamento depois de ~5 dias (apagar o projeto inteiro, cancelar o Hobby, remover o cartão). Backup: `pg_dump` manual antes de desligar (registrado no `docs/03`), junto com a ressalva de que o app dorme e acorda em cerca de 1 minuto.
 
 ## Itens
 
@@ -39,18 +40,22 @@ Commit: `feat(shared): add health check and safe logging`
 Decisões 1 e 4. `Dockerfile`, `.dockerignore`, perfil `prod` no `application.yml`, serviço `app` no `docker-compose.yml` (profile `full`) com `healthcheck` pelo `/actuator/health`, e a lista de variáveis no `.env.example` (só nomes): `FRONTEND_REDIRECT_URL`, `ADMIN_GITHUB_IDS` e as já existentes. Se o Docker estiver disponível, **construa a imagem e suba o conjunto** com valores falsos para conferir que o `/actuator/health` responde 200 e que a aplicação **não sobe** sem `JWT_SECRET` ou `FRONTEND_REDIRECT_URL`; se não estiver, diga isso com clareza no relatório. A imagem não pode conter `.env` nem segredos (confira com `docker history` ou `docker run ... ls`).
 Commit: `build: add dockerfile and full compose`
 
-### 10.06 [MANUAL, do Breno] Hospedagem, domínio e segredos de produção
-O Claude Code **não decide nem executa**. Ele escreve `.claude/relatorios/fase-10/10.06-roteiro.md` com: perguntas a decidir (onde hospedar, domínio, front-end no mesmo site, onde ficam os backups do banco e por quanto tempo); a lista exata de segredos e variáveis de produção (OAuth App **separado** do de desenvolvimento, com a URL de retorno `https://<domínio>/login/oauth2/code/github`; novo `GITHUB_API_TOKEN` somente leitura de repositórios públicos e **sem acesso** ao repositório privado de soluções; `JWT_SECRET` **novo** gerado com `openssl rand -base64 32`; credenciais do banco; `ADMIN_GITHUB_IDS`; `FRONTEND_REDIRECT_URL`); e como conferir que nenhum segredo foi parar no Git ou no chat. **Segredos nunca são colados no chat.** Sem commit.
+### 10.06 [MANUAL, do Breno] Railway: domínio, OAuth e segredos de produção
+O Claude Code **não executa**. Ele escreve `.claude/relatorios/fase-10/10.06-roteiro.md` para o **Railway** (decisão 8): gerar o domínio público do serviço; **OAuth App novo** de produção (retorno `https://<domínio>/login/oauth2/code/github`); novo `GITHUB_API_TOKEN` somente leitura, só repositórios públicos e **sem acesso** ao repositório privado de soluções; novo `JWT_SECRET` (`openssl rand -base64 32`); `ADMIN_GITHUB_IDS`; `FRONTEND_REDIRECT_URL` provisório; como montar `DB_URL`, `DB_USER` e `DB_PASSWORD` no painel com referências ao serviço Postgres pela rede privada; App Sleeping; limites de gasto; desligamento e backup. Todos os valores são definidos **no painel Variables do Railway, nunca no chat nem no Git**. Sem commit.
 
-### 10.07 Pipeline de deploy (depende do 10.06)
-Só faça depois que o Breno informar a hospedagem escolhida. Se ela ainda não existir quando chegar aqui, **pare, avise** e siga para o 10.08. Etapa independente de hospedagem: workflow que, depois do CI verde na `main`, constrói a imagem e publica no GitHub Container Registry (permissões mínimas, `packages: write` só no job de publicação). A etapa de implantação segue a hospedagem escolhida, com os segredos no próprio GitHub (nunca no arquivo).
-Commit: `ci: add deploy workflow`
+### 10.07 Perfil `prod` para o Railway e controle de custo
+Substitui o antigo "pipeline de deploy" (decisão 8: sem GHCR, sem workflow de deploy, sem credencial no GitHub). `application.yml` (perfil `prod`): `server.port: ${PORT:8080}`, `server.forward-headers-strategy: framework`, pool Hikari pequeno. `Dockerfile`: heap limitado (`-XX:MaxRAMPercentage`), ajustável por `JAVA_OPTS`. Testes: o perfil `prod` resolve `PORT`, forward headers, pool e `flyway.locations` sem `db/dev`; com `forward-headers-strategy=framework` e `X-Forwarded-Proto: https` o `redirect_uri` do login sai `https`, e sem a propriedade sai `http` (prova de por que ela é necessária). Registrar a decisão no `docs/05`.
+Commit: `build: configure prod profile for railway`
 
 ### 10.08 Revisão final e documentação
 1. Monte uma tabela **regra → teste** (RN-01 a RN-41, exceto as revogadas) e **rota → teste** a partir da tabela "Cobertura" da Notion e do `docs/05`. Para cada lacuna, escreva o teste que falta (commits `test(<módulo>): ...`, um por assunto) e mostre a tabela ao Breno.
 2. Atualize o README (status, funcionalidades prontas, tabela de rotas, como rodar com e sem o Compose completo, perfis, variáveis, CORS e mesmo site, roadmap) e os documentos 03, 04 e 05 onde a implementação divergiu.
 3. Preparar (sem executar) a tag: comandos da decisão 7.
 Commit: `docs: update docs after backend delivery`
+
+### 10.08b Revisão após a decisão de hospedagem
+Documentar no `docs/03` (RN-40: estratégia de backup, `pg_dump` manual antes de desligar; ressalva do app que dorme e acorda em cerca de 1 minuto), no `docs/05` (nova seção da hospedagem) e no README; revisão final e comando da tag `backend-mvp` (só preparado).
+Commit: `docs: document railway deployment`
 
 ## Fim da fase
 `/fechar-fase 10`. Depois do merge, o Breno cria e envia a tag `backend-mvp`.
