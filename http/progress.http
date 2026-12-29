@@ -1,0 +1,107 @@
+### Rotas de progresso. Todas exigem o access token em http-client.private.env.json (fora do Git):
+### { "dev": { "accessToken": "<cole o token aqui>" } }
+
+### Chamados disponíveis (ainda não iniciados)
+GET {{host}}/api/me/tickets/available?difficulty=EASY
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Chamados disponíveis, só bugs, com paginação
+GET {{host}}/api/me/tickets/available?difficulty=EASY&type=BUG&page=0&size=5
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Meus chamados (todos)
+GET {{host}}/api/me/tickets
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Meus chamados em andamento
+GET {{host}}/api/me/tickets?status=IN_PROGRESS
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Meus chamados concluídos
+GET {{host}}/api/me/tickets?status=COMPLETED
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Iniciar o chamado 1 (201)
+POST {{host}}/api/me/tickets/1/start
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Erro 409 TICKET_ALREADY_STARTED: iniciar de novo
+POST {{host}}/api/me/tickets/1/start
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Erro 404 TICKET_NOT_FOUND: chamado inexistente
+POST {{host}}/api/me/tickets/9999/start
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Concluir o chamado 1 (200). Troque pelo SEU repositório criado a partir do template
+POST {{host}}/api/me/tickets/1/complete
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "solutionUrl": "https://github.com/SEU-USUARIO/chamado-001-estorno-de-pedido" }
+
+### Erro 409 TICKET_NOT_IN_PROGRESS: concluir de novo
+POST {{host}}/api/me/tickets/1/complete
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "solutionUrl": "https://github.com/SEU-USUARIO/chamado-001-estorno-de-pedido" }
+
+### Erro 404 TICKET_NOT_FOUND: concluir um chamado que você não iniciou
+POST {{host}}/api/me/tickets/2/complete
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "solutionUrl": "https://github.com/SEU-USUARIO/outro-repositorio" }
+
+### Erro 422 INVALID_REPOSITORY_URL: link de pull request
+PUT {{host}}/api/me/tickets/1/solution
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "solutionUrl": "https://github.com/SEU-USUARIO/chamado-001-estorno-de-pedido/pull/3" }
+
+### Erro 422 INVALID_REPOSITORY_URL: http em vez de https
+PUT {{host}}/api/me/tickets/1/solution
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "solutionUrl": "http://github.com/SEU-USUARIO/chamado-001-estorno-de-pedido" }
+
+### Erro 422 REPOSITORY_NOT_FROM_TEMPLATE: repositório público que não veio do template
+PUT {{host}}/api/me/tickets/1/solution
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "solutionUrl": "https://github.com/octocat/Hello-World" }
+
+### Erro 400: corpo sem solutionUrl
+PUT {{host}}/api/me/tickets/1/solution
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{}
+
+### Trocar o link da solução (200)
+PUT {{host}}/api/me/tickets/1/solution
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "solutionUrl": "https://github.com/SEU-USUARIO/chamado-001-estorno-de-pedido" }
+
+### Atualizar o resultado do CI (200; 429 CI_REFRESH_TOO_SOON se repetir em menos de 1 minuto)
+POST {{host}}/api/me/tickets/1/ci/refresh
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Erro 401: sem token
+GET {{host}}/api/me/tickets
+Accept: application/json
