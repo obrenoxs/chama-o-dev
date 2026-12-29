@@ -500,7 +500,7 @@ Se dois logins do mesmo usuário chegarem juntos no primeiro acesso, os dois pod
 
 Resolvidos na implementação: validar o JWT com o suporte de *resource server* do Spring; URL de redirecionamento depois do login (`app.frontend.redirect-url`); limpeza periódica de refresh tokens expirados; primeiro access token em desenvolvimento (sem página de apoio, A-45).
 
-- **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site. **CORS ainda não foi configurado.**
+- **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site. O CORS foi configurado na fase 10, desligado por padrão (seção 36.2).
 - Como identificar mantenedores em `/api/admin/**`: resolvido (A-66 a A-68, seção 35).
 - **Conta apagada com access token ainda válido:** resolvido (seção 11). `GET /api/me` continua 404 `USER_NOT_FOUND` até o token expirar (no máximo 15 minutos).
 - HS256 (uma só aplicação) ou RS256 (se outros serviços precisarem verificar o token), quando houver mais de um serviço.
@@ -844,6 +844,21 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 - Retenção de backups do banco (fase 10).
 - Reautenticar (login recente) para operações destrutivas, como a exclusão de conta.
 
+## 36. Parte 8: Entrega do backend (fase 10)
+
+### 36.1 Documentação interativa da API (A-72)
+
+- springdoc `springdoc-openapi-starter-webmvc-ui` **3.2.0** (a linha 3.x é a do Spring Boot 4; a 2.x não funciona nele). Fica em `/swagger-ui.html` e `/v3/api-docs`.
+- Propriedade `app.docs.enabled`: `false` por padrão, `true` só no perfil `dev`. Desligada, o springdoc nem registra as rotas e o `SecurityConfig` não as libera (continuam em `denyAll`). Nunca ligar em produção.
+- Cada rota declara os erros possíveis com `@ApiErrors` (enum `ApiErrorCode`, com os mesmos `code` da seção 9). O `OperationCustomizer` gera as respostas com exemplos no formato único `timestamp, status, code, message, path`. Código de erro novo entra na enum.
+- Esquema de segurança `bearerAuth` (JWT), aplicado só nos controllers protegidos.
+
+### 36.2 CORS (A-73)
+
+- Propriedade `app.cors.allowed-origins` (variável `CORS_ALLOWED_ORIGINS`, lista separada por vírgula). **Vazia por padrão = sem CORS** (nenhum cabeçalho `Access-Control-*`).
+- Com origens: valem só em `/api/**`, `allowCredentials(true)` (o cookie do refresh precisa), origens **exatas** (validadas: `scheme://host[:port]`, sem caminho e sem `*`; a aplicação não sobe com valor inválido), métodos `GET, POST, PUT, PATCH, DELETE`, cabeçalhos `Authorization` e `Content-Type`, pré-voo em cache por 1 hora. As cadeias de login e do Actuator não recebem CORS.
+- **Por que o recomendado é o mesmo site:** o cookie do refresh é `SameSite=Lax`, e o navegador **não envia** esse cookie em requisição entre **sites** diferentes (domínios registráveis diferentes). Sem o cookie, o `POST /api/auth/refresh` falha. Front-end e API precisam estar no mesmo site (por exemplo, `https://dominio/` e `https://dominio/api` atrás de um proxy, ou subdomínios do mesmo domínio). O CORS só é necessário quando a origem do front-end difere da da API (por exemplo, subdomínios diferentes), e mesmo assim exige `SameSite` compatível.
+
 ## Histórico
 
 | Data | Alteração |
@@ -859,3 +874,4 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 | 2026-12-28 | Parte 5 implementada (módulo `progress`, fase 7): `UserTicketWriter`, rotas de `/api/me/tickets`, decisões A-46 a A-55, código `TICKET_CONCURRENT_UPDATE` e correção da seção 28 (o refresh faz duas chamadas ao GitHub) |
 | 2026-12-28 | Parte 6 implementada (módulo `profile`, fase 8): perfil público, `last_login_at` e índice `lower(username)` (`V5`), decisões A-56 a A-62 e diagrama da seção 3 atualizado |
 | 2026-12-28 | Parte 7 (fase 9): exclusão de conta, mantenedores e endpoints de administração; decisões A-63 a A-71; A-42 substituída; seções 7.2, 7.4, 9, 11, 13, 18 e 22 atualizadas |
+| 2026-12-29 | Parte 8 (fase 10): documentação da API (A-72) e CORS (A-73), seção 36 |
