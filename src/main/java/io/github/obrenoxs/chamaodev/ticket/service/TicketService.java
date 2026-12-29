@@ -50,6 +50,14 @@ public class TicketService {
         return toDetail(ticket);
     }
 
+    @Transactional(readOnly = true)
+    public TicketDetailResponse getIncludingInactive(Long id) {
+        Ticket ticket = ticketRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND", "Este chamado não existe"));
+
+        return toDetail(ticket);
+    }
+
     private TicketDetailResponse toDetail(Ticket ticket) {
         return new TicketDetailResponse(
                 ticket.getId(),

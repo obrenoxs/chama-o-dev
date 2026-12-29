@@ -1,6 +1,8 @@
 package io.github.obrenoxs.chamaodev.progress.service;
 
 import io.github.obrenoxs.chamaodev.progress.entity.UserTicket;
+import io.github.obrenoxs.chamaodev.progress.enums.CiStatus;
+import io.github.obrenoxs.chamaodev.progress.enums.TicketStatus;
 import io.github.obrenoxs.chamaodev.progress.repository.UserTicketRepository;
 import io.github.obrenoxs.chamaodev.ticket.entity.Ticket;
 import io.github.obrenoxs.chamaodev.user.entity.User;
@@ -25,5 +27,21 @@ public class UserTicketWriter {
     public UserTicket start(User user, Long ticketId, Instant now) {
         Ticket ticket = entityManager.getReference(Ticket.class, ticketId);
         return repository.saveAndFlush(UserTicket.start(user, ticket, now));
+    }
+
+    @Transactional
+    public UserTicket complete(Long userId, Long ticketId, String solutionUrl, CiStatus ci, Instant now) {
+        UserTicket userTicket = load(userId, ticketId, TicketStatus.IN_PROGRESS);
+        userTicket.complete(solutionUrl, ci, now);
+        return repository.saveAndFlush(userTicket);
+    }
+
+    private UserTicket load(Long userId, Long ticketId, TicketStatus expected) {
+        UserTicket userTicket = repository.findByUserIdAndTicketId(userId, ticketId)
+                .orElseThrow(() -> new UserTicketStateChangedException("The user ticket no longer exists"));
+        if (userTicket.getStatus() != expected) {
+            throw new UserTicketStateChangedException("The user ticket is no longer " + expected);
+        }
+        return userTicket;
     }
 }

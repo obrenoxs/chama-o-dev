@@ -1,8 +1,14 @@
 package io.github.obrenoxs.chamaodev.progress.service;
 
+import io.github.obrenoxs.chamaodev.github.dto.GitHubRepositoryRef;
+import io.github.obrenoxs.chamaodev.github.exception.GitHubUnavailableException;
+import io.github.obrenoxs.chamaodev.github.exception.RepositoryNotFoundException;
+import io.github.obrenoxs.chamaodev.github.service.GitHubService;
 import io.github.obrenoxs.chamaodev.progress.dto.UserTicketResponse;
 import io.github.obrenoxs.chamaodev.progress.entity.UserTicket;
+import io.github.obrenoxs.chamaodev.progress.enums.CiStatus;
 import io.github.obrenoxs.chamaodev.progress.enums.TicketStatus;
+import io.github.obrenoxs.chamaodev.progress.service.SolutionValidator.ValidatedSolution;
 import io.github.obrenoxs.chamaodev.progress.repository.UserTicketRepository;
 import io.github.obrenoxs.chamaodev.shared.exception.BusinessException;
 import io.github.obrenoxs.chamaodev.ticket.dto.PageResponse;
@@ -14,7 +20,10 @@ import io.github.obrenoxs.chamaodev.ticket.enums.TicketType;
 import io.github.obrenoxs.chamaodev.ticket.service.TicketService;
 import io.github.obrenoxs.chamaodev.user.entity.User;
 import io.github.obrenoxs.chamaodev.user.service.UserService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -27,21 +36,26 @@ import java.util.List;
 @Service
 public class ProgressService {
 
+    private static final Logger log = LoggerFactory.getLogger(ProgressService.class);
     private static final String UNIQUE_USER_TICKET = "uq_user_ticket_user_id_ticket_id";
 
     private final UserService userService;
     private final TicketService ticketService;
     private final UserTicketRepository userTicketRepository;
     private final UserTicketWriter userTicketWriter;
+    private final SolutionValidator solutionValidator;
+    private final GitHubService gitHubService;
     private final Clock clock;
 
     public ProgressService(UserService userService, TicketService ticketService,
                            UserTicketRepository userTicketRepository, UserTicketWriter userTicketWriter,
-                           Clock clock) {
+                           SolutionValidator solutionValidator, GitHubService gitHubService, Clock clock) {
         this.userService = userService;
         this.ticketService = ticketService;
         this.userTicketRepository = userTicketRepository;
         this.userTicketWriter = userTicketWriter;
+        this.solutionValidator = solutionValidator;
+        this.gitHubService = gitHubService;
         this.clock = clock;
     }
 
@@ -63,6 +77,24 @@ public class ProgressService {
             throw e;
         }
         return UserTicketResponse.of(summaryOf(ticket), saved);
+    }
+
+    public UserTicketResponse complete(Long userId, Long ticketId, String solutionUrl) {
+        UserTicket current = findRecord(userId, ticketId);
+        if (current.getStatus() != TicketStatus.IN_PROGRESS) {
+            throw notInProgress();
+        }
+
+        TicketDetailResponse ticket = ticketService.getIncludingInactive(ticketId);
+        ValidatedSolution solution = solutionValidator.validate(solutionUrl, ticket.templateRepositoryUrl());
+        CiStatus ci = readCi(solution.ref(), solution.defaultBranch());
+
+        try {
+            UserTicket saved = userTicketWriter.complete(userId, ticketId, solution.normalizedUrl(), ci, clock.instant());
+            return UserTicketResponse.of(summaryOf(ticket), saved);
+        } catch (UserTicketStateChangedException | OptimisticLockingFailureException e) {
+            throw notInProgress();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -87,6 +119,21 @@ public class ProgressService {
                 .toList();
     }
 
+    private UserTicket findRecord(Long userId, Long ticketId) {
+        return userTicketRepository.findByUserIdAndTicketId(userId, ticketId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND",
+                        "Este chamado não existe ou você ainda não o iniciou"));
+    }
+
+    private CiStatus readCi(GitHubRepositoryRef ref, String defaultBranch) {
+        try {
+            return CiStatusMapper.map(gitHubService.getLatestCompletedRun(ref, defaultBranch));
+        } catch (GitHubUnavailableException | RepositoryNotFoundException e) {
+            log.warn("Could not read the CI of a solution; marking it as unavailable ({})", e.getClass().getSimpleName());
+            return CiStatus.UNAVAILABLE;
+        }
+    }
+
     private static TicketSummaryResponse summaryOf(TicketDetailResponse ticket) {
         return new TicketSummaryResponse(ticket.id(), ticket.title(), ticket.shortDescription(),
                 ticket.type(), ticket.difficulty(), ticket.tags());
@@ -103,5 +150,10 @@ public class ProgressService {
 
     private static BusinessException alreadyStarted() {
         return new BusinessException(HttpStatus.CONFLICT, "TICKET_ALREADY_STARTED", "Você já iniciou este chamado");
+    }
+
+    private static BusinessException notInProgress() {
+        return new BusinessException(HttpStatus.CONFLICT, "TICKET_NOT_IN_PROGRESS",
+                "Este chamado não está em andamento para você");
     }
 }

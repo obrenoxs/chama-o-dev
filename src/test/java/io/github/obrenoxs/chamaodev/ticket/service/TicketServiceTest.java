@@ -128,4 +128,27 @@ class TicketServiceTest {
                     assertThat(ex.getCode()).isEqualTo("TICKET_NOT_FOUND");
                 });
     }
+
+    @Test
+    void getIncludingInactive_shouldReturnTheDetailEvenWhenTheTicketIsInactive() {
+        Ticket inactive = new Ticket(7L, "Antigo", "desc", TicketType.BUG, Difficulty.EASY,
+                "https://github.com/exemplo/chamado-7", false);
+        when(ticketRepository.findById(7L)).thenReturn(Optional.of(inactive));
+
+        TicketDetailResponse response = ticketService.getIncludingInactive(7L);
+
+        assertThat(response.id()).isEqualTo(7L);
+        assertThat(response.templateRepositoryUrl()).isEqualTo("https://github.com/exemplo/chamado-7");
+    }
+
+    @Test
+    void getIncludingInactive_shouldThrowNotFoundWhenTheTicketDoesNotExist() {
+        when(ticketRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> ticketService.getIncludingInactive(99L))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(ex.getCode()).isEqualTo("TICKET_NOT_FOUND");
+                });
+    }
 }

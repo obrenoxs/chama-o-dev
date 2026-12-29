@@ -1,5 +1,6 @@
 package io.github.obrenoxs.chamaodev.progress.service;
 
+import io.github.obrenoxs.chamaodev.github.service.GitHubService;
 import io.github.obrenoxs.chamaodev.progress.dto.UserTicketResponse;
 import io.github.obrenoxs.chamaodev.progress.entity.UserTicket;
 import io.github.obrenoxs.chamaodev.progress.enums.TicketStatus;
@@ -49,6 +50,10 @@ class ProgressServiceTest {
     private UserTicketRepository userTicketRepository;
     @Mock
     private UserTicketWriter userTicketWriter;
+    @Mock
+    private SolutionValidator solutionValidator;
+    @Mock
+    private GitHubService gitHubService;
 
     private ProgressService service;
     private final User user = new User(100L, "breno", "Breno", null);
@@ -60,7 +65,7 @@ class ProgressServiceTest {
     @BeforeEach
     void setUp() {
         service = new ProgressService(userService, ticketService, userTicketRepository, userTicketWriter,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                solutionValidator, gitHubService, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
