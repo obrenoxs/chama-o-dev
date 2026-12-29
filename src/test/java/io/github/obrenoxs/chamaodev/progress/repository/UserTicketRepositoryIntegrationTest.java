@@ -136,6 +136,42 @@ class UserTicketRepositoryIntegrationTest extends IntegrationTestBase {
         assertThat(repository.findAllByUser(other)).isEmpty();
     }
 
+    @Test
+    void completedSummaryQueries_shouldCountOnlyCompletedOfThatUserIncludingDeactivatedTickets() {
+        insertUserTicket(me, 1, "COMPLETED", "2026-01-01T10:00:00Z", "2026-01-02T10:00:00Z");
+        insertUserTicket(me, 2, "COMPLETED", "2026-01-01T10:00:00Z", "2026-01-03T10:00:00Z");
+        insertUserTicket(me, 4, "COMPLETED", "2026-01-01T10:00:00Z", "2026-01-04T10:00:00Z");
+        insertUserTicket(me, 3, "IN_PROGRESS", "2026-01-01T10:00:00Z", null);
+        insertUserTicket(other, 5, "COMPLETED", "2026-01-01T10:00:00Z", "2026-01-02T10:00:00Z");
+
+        assertThat(repository.countCompletedByDifficulty(me))
+                .containsExactly(new DifficultyCount(Difficulty.EASY, 3));
+        assertThat(repository.countCompletedByType(me))
+                .containsExactlyInAnyOrder(new TypeCount(TicketType.BUG, 2), new TypeCount(TicketType.FEATURE, 1));
+        assertThat(repository.countCompletedByDifficulty(other))
+                .containsExactly(new DifficultyCount(Difficulty.HARD, 1));
+    }
+
+    @Test
+    void completedSummaryQueries_shouldReturnNothingWhenTheUserCompletedNothing() {
+        insertUserTicket(me, 1, "IN_PROGRESS", "2026-01-01T10:00:00Z", null);
+
+        assertThat(repository.countCompletedByDifficulty(me)).isEmpty();
+        assertThat(repository.countCompletedByType(me)).isEmpty();
+    }
+
+    @Test
+    void history_shouldHaveOnlyCompletedOrderedByCompletionDescWithTagsAndKeepDeactivatedTickets() {
+        insertUserTicket(me, 1, "COMPLETED", "2026-01-01T10:00:00Z", "2026-01-02T10:00:00Z");
+        insertUserTicket(me, 4, "COMPLETED", "2026-01-01T10:00:00Z", "2026-01-05T10:00:00Z");
+        insertUserTicket(me, 3, "IN_PROGRESS", "2026-01-01T10:00:00Z", null);
+
+        List<UserTicket> history = repository.findByUserAndStatusOrderByCompletedAt(me, TicketStatus.COMPLETED);
+
+        assertThat(history).extracting(ut -> ut.getTicket().getId()).containsExactly(4L, 1L);
+        assertThat(history.get(1).getTicket().getTags()).hasSize(2);
+    }
+
     private long insertUser(long githubId, String username) {
         return jdbc.queryForObject("insert into app_user (github_id, username) values (?, ?) returning id",
                 Long.class, githubId, username);
