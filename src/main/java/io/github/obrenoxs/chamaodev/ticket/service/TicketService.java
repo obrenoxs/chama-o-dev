@@ -1,6 +1,8 @@
 package io.github.obrenoxs.chamaodev.ticket.service;
 
 import io.github.obrenoxs.chamaodev.shared.exception.BusinessException;
+import io.github.obrenoxs.chamaodev.ticket.dto.AdminTicketResponse;
+import io.github.obrenoxs.chamaodev.ticket.dto.CreateTicketRequest;
 import io.github.obrenoxs.chamaodev.ticket.dto.PageResponse;
 import io.github.obrenoxs.chamaodev.ticket.dto.TicketDetailResponse;
 import io.github.obrenoxs.chamaodev.ticket.dto.TicketSummaryResponse;
@@ -21,10 +23,60 @@ import java.util.List;
 @Service
 public class TicketService {
 
-    private final TicketRepository ticketRepository;
+    private static final String TICKET_PRIMARY_KEY = "ticket_pkey";
 
-    public TicketService(TicketRepository ticketRepository) {
+    private final TicketRepository ticketRepository;
+    private final TicketWriter ticketWriter;
+
+    public TicketService(TicketRepository ticketRepository, TicketWriter ticketWriter) {
         this.ticketRepository = ticketRepository;
+        this.ticketWriter = ticketWriter;
+    }
+
+    public AdminTicketResponse create(CreateTicketRequest request) {
+        if (ticketRepository.existsById(request.id())) {
+            throw alreadyExists();
+        }
+        try {
+            return ticketWriter.create(request);
+        } catch (TicketWriteConflictException first) {
+            if (violatesPrimaryKey(first)) {
+                throw alreadyExists();
+            }
+            try {
+                return ticketWriter.create(request);
+            } catch (TicketWriteConflictException second) {
+                if (violatesPrimaryKey(second)) {
+                    throw alreadyExists();
+                }
+                throw second;
+            }
+        }
+    }
+
+    @Transactional
+    public AdminTicketResponse changeActive(Long id, boolean active) {
+        Ticket ticket = ticketRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND", "Este chamado não existe"));
+        if (active) {
+            ticket.activate();
+        } else {
+            ticket.deactivate();
+        }
+        return AdminTicketResponse.from(ticket);
+    }
+
+    private static boolean violatesPrimaryKey(Throwable error) {
+        for (Throwable current = error; current != null; current = current.getCause()) {
+            if (current.getMessage() != null && current.getMessage().contains(TICKET_PRIMARY_KEY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static BusinessException alreadyExists() {
+        return new BusinessException(HttpStatus.CONFLICT, "TICKET_ALREADY_EXISTS", "Já existe um chamado com este id");
     }
 
     @Transactional(readOnly = true)

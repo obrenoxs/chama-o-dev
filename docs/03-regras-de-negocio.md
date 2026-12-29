@@ -79,21 +79,21 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 |---|---|---|
 | RN-35 | Um chamado só entra no catálogo se o repositório seguir o Padrão de Chamado (documento 02), estiver marcado como template e passar no checklist de qualidade. | Definida |
 | RN-36 | Os metadados do catálogo vêm do `chamado.yml` do repositório. | Definida |
-| RN-37 | Apenas mantenedores da plataforma cadastram e desativam chamados. Usuários comuns não criam chamados. | Definida |
-| RN-38 | A forma de cadastrar chamados na plataforma (carga manual, endpoint de administração ou leitura automática do `chamado.yml`) ainda será decidida na fase de arquitetura. | Em aberto |
+| RN-37 | Apenas mantenedores da plataforma cadastram e desativam chamados. Usuários comuns não criam chamados. Mantenedor é quem tem o `githubId` na lista de configuração `app.admin.github-ids` (variável `ADMIN_GITHUB_IDS`; vazia = ninguém). O access token carrega essa condição no claim `roles`, decidido a cada renovação (`refresh`); por isso retirar alguém da lista só vale depois de até 15 minutos, a duração do access token. | Definida |
+| RN-38 | Chamados são cadastrados por um **endpoint de administração** (`POST /api/admin/tickets`), com o `id` do `chamado.yml`; um `id` repetido é recusado (409). Não há leitura automática do `chamado.yml` no MVP. O cadastro **não** consulta o GitHub: o mantenedor segue o checklist do `docs/02` (verificar que o repositório é um template é uma melhoria futura). Um chamado é ativado ou desativado por `PATCH /api/admin/tickets/{id}/active`; desativar nunca apaga nada (RN-11). | Definida |
 
 ## 8. Dados e privacidade
 
 | ID | Regra | Status |
 |---|---|---|
 | RN-39 | Datas e horas são armazenadas em UTC. | Definida |
-| RN-40 | O usuário pode solicitar a exclusão da conta. A exclusão é **definitiva**: apaga o `Usuario` e todos os seus `UsuarioChamado`, e o perfil público deixa de existir. Os chamados do catálogo não são afetados, pois não são dados pessoais. O fluxo exato (confirmação, prazo, backups) será definido antes de abrir a plataforma para outros usuários. | Definida (fluxo em aberto) |
+| RN-40 | O usuário pode excluir a conta. A exclusão é **imediata e definitiva**, sem prazo de espera: apaga o `Usuario`, todos os seus `UsuarioChamado` e suas sessões (refresh tokens), e o perfil público deixa de existir. Os chamados do catálogo não são afetados, pois não são dados pessoais. Para evitar exclusão acidental, o usuário confirma digitando o próprio username (sem diferenciar maiúsculas); sem a confirmação correta nada é apagado. O cookie da sessão não é limpo por essa rota: o front-end chama em seguida `POST /api/auth/logout` e, se não chamar, o próximo `refresh` falha com 401 e limpa o cookie. O access token já emitido continua válido por até 15 minutos, mas sem efeito. A plataforma guarda só dados públicos do GitHub (RN-04); a retenção de backups do banco será definida na hospedagem (fase 10) e registrada aqui. | Definida |
 
 ## 9. Resumo do que precisa de validação
 
 **A confirmar:** nenhuma.
 **Revogada:** RN-23.
-**Em aberto (decisão futura):** RN-38 e o fluxo exato da RN-40.
+**Em aberto (decisão futura):** a política de retenção de backups (fase 10).
 
 ## Histórico
 
@@ -104,3 +104,5 @@ Estados possíveis: `DISPONIVEL`, `EM_ANDAMENTO`, `CONCLUIDO`. O estado pertence
 | 2026-12-08 | Regras validadas. RN-23 revogada (qualquer dono é aceito). RN-25 alterada: o link é editável e a edição atualiza a data de conclusão |
 | 2026-12-08 | RN-40 definida: exclusão de conta é definitiva (fluxo exato em aberto) |
 | 2026-12-09 | RN-41: atualização do selo sob demanda, com intervalo mínimo de 1 minuto |
+| 2026-12-28 | RN-40: fluxo definido (confirmação por username, exclusão imediata e definitiva, cookie limpo pelo logout do front-end); retenção de backups fica para a hospedagem |
+| 2026-12-28 | RN-38 definida (endpoint de administração); RN-37 detalhada (lista de `githubId` na configuração e claim `roles`) |

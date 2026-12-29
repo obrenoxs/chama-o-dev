@@ -36,6 +36,8 @@ app:
     access-token-ttl: 15m
     refresh-token-ttl: 14d
     cookie-secure: true
+  admin:
+    github-ids: ${ADMIN_GITHUB_IDS:}
   frontend:
     redirect-url: http://localhost:5173/auth/callback
 

@@ -8,6 +8,7 @@ import io.github.obrenoxs.chamaodev.user.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.regex.Pattern;
 
@@ -42,6 +43,16 @@ public class UserService {
                 .orElseThrow(UserService::userNotFound);
 
         return entityToDto(user);
+    }
+
+    @Transactional
+    public void delete(Long userId, String confirmUsername) {
+        User user = userRepository.findById(userId).orElseThrow(UserService::userNotFound);
+        if (confirmUsername == null || !user.getUsername().equalsIgnoreCase(confirmUsername.trim())) {
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_DELETION_NOT_CONFIRMED",
+                    "Para excluir a conta, digite o seu nome de usuário exatamente como ele aparece.");
+        }
+        userRepository.delete(user);
     }
 
     public UserSummaryResponse findByUsername(String username) {

@@ -17,11 +17,13 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class JwtService {
 
     private static final String USERNAME_CLAIM = "username";
+    static final String ROLES_CLAIM = "roles";
 
     private final AppSecurityProperties properties;
     private final Clock clock;
@@ -43,6 +45,10 @@ public class JwtService {
     }
 
     public String generateAccessToken(Long userId, String username) {
+        return generateAccessToken(userId, username, List.of());
+    }
+
+    public String generateAccessToken(Long userId, String username, List<String> roles) {
         Instant now = clock.instant();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -51,6 +57,7 @@ public class JwtService {
                 .expiresAt(now.plus(properties.accessTokenTtl()))
                 .subject(String.valueOf(userId))
                 .claim(USERNAME_CLAIM, username)
+                .claim(ROLES_CLAIM, List.copyOf(roles))
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

@@ -176,7 +176,7 @@ Responsáveis: `ticket.TicketController` e `profile.ProfileController`.
 | POST | `/api/me/tickets/{ticketId}/complete` | Conclui o chamado. Corpo: `{ "solutionUrl": "..." }` | RN-16, RN-19 a RN-22, RN-26 a RN-29 |
 | PUT | `/api/me/tickets/{ticketId}/solution` | Troca o link da solução de um chamado já concluído. Corpo: `{ "solutionUrl": "..." }` | RN-25 |
 | POST | `/api/me/tickets/{ticketId}/ci/refresh` | Reconsulta o selo de CI de um chamado concluído (no máximo uma vez por minuto) | RN-29, RN-41 |
-| DELETE | `/api/me` | Exclui a conta e todos os dados do usuário. Fluxo de confirmação a definir | RN-40 |
+| DELETE | `/api/me` | Exclui a conta e todos os dados do usuário, de forma imediata e definitiva. Corpo: `{ "confirmUsername": "..." }`, que precisa bater com o username atual do banco (sem diferenciar maiúsculas). 204 | RN-40 |
 
 Responsáveis: `user.UserController` (`/api/me`, `DELETE /api/me`) e `progress.ProgressController` (todas as rotas de `/api/me/tickets`).
 
@@ -195,7 +195,14 @@ O passo a passo está na Parte 3. As rotas `/api/auth/**` são tratadas por `aut
 
 ### 7.4 Rotas administrativas (mantenedores)
 
-Cadastrar, atualizar e ativar/desativar chamados (RN-37). O formato depende de como os chamados chegam à plataforma (RN-38), que ainda está em aberto. Rota provisória: `PATCH /api/admin/tickets/{id}/active`.
+Só mantenedores (RN-37). Sem token: 401. Usuário comum: 403 `FORBIDDEN`.
+
+| Método | Rota | O que faz | Regras |
+|---|---|---|---|
+| POST | `/api/admin/tickets` | Cadastra um chamado ativo. Corpo: `{ "id", "title", "shortDescription", "type", "difficulty", "templateRepositoryUrl", "tags": [...] }`. 201 com o chamado criado. `id` repetido: 409 `TICKET_ALREADY_EXISTS`. Corpo inválido: 400 | RN-38 |
+| PATCH | `/api/admin/tickets/{id}/active` | Ativa ou desativa. Corpo: `{ "active": true }`. 200 com o chamado. `id` inexistente (ativo ou não): 404 `TICKET_NOT_FOUND` | RN-11, RN-38 |
+
+Validações do cadastro: `id` positivo e informado pelo mantenedor (vem do `chamado.yml`); `title` obrigatório (até 150 caracteres); `shortDescription` obrigatória (até 500); `type` e `difficulty` com os valores dos enums; `templateRepositoryUrl` no formato `https://github.com/<dono>/<repo>` (por `@Pattern`, porque `ticket` não pode usar o módulo `github`); até 10 tags, cada uma em minúsculas `[a-z0-9-]` com até 50 caracteres (as que ainda não existem são criadas). O cadastro **não** consulta o GitHub. Desativar nunca apaga nada: o chamado some do catálogo e das listas de disponíveis, mas continua no histórico de quem o concluiu e pode ser concluído por quem já o iniciou.
 
 ## 8. Quando um estado só pode ser alcançado por um caminho
 
@@ -216,6 +223,7 @@ Cadastrar, atualizar e ativar/desativar chamados (RN-37). O formato depende de c
 | 401 Unauthorized | Rota de `/api/me` sem token, com token inválido ou expirado, ou refresh token inválido |
 | 404 Not Found | Chamado inexistente ou inativo, ou perfil inexistente |
 | 429 Too Many Requests | Atualização do selo de CI pedida antes de 1 minuto da última |
+| 403 Forbidden | Usuário autenticado sem permissão para a rota (`/api/admin/**` sem ser mantenedor) |
 | 409 Conflict | Transição de estado inválida (ex.: iniciar de novo, concluir sem iniciar) |
 | 422 Unprocessable Entity | O link da solução foi recusado pelas regras de negócio |
 | 503 Service Unavailable | A API do GitHub está indisponível (RN-24) |
@@ -237,6 +245,9 @@ O campo `code` é estável e pensado para quem consome a API. O texto de `messag
 | `code` | Status | Regra |
 |---|---|---|
 | `TICKET_NOT_FOUND` | 404 | RN-09, RN-11 |
+| `TICKET_ALREADY_EXISTS` | 409 | RN-38: já existe um chamado com esse `id` |
+| `FORBIDDEN` | 403 | RN-37: usuário autenticado sem permissão (não é mantenedor) |
+| `ACCOUNT_DELETION_NOT_CONFIRMED` | 422 | RN-40: o `confirmUsername` não bate com o username da conta |
 | `TICKET_ALREADY_STARTED` | 409 | RN-13, RN-14 |
 | `TICKET_NOT_IN_PROGRESS` | 409 | RN-16 |
 | `TICKET_NOT_COMPLETED` | 409 | RN-25 |
@@ -272,6 +283,8 @@ As listagens usam o mesmo formato:
 
 Solução: as chaves estrangeiras de `user_ticket` e de `refresh_token` para `app_user` (tabela do `User`) são criadas com **exclusão em cascata** no banco (`ON DELETE CASCADE`). O `UserService` apaga só o usuário, e o PostgreSQL remove os registros de progresso e os refresh tokens junto. Isso mantém as dependências do documento (seção 3) intactas.
 
+**Cookie e token depois da exclusão.** O módulo `user` não pode depender de `authentication`, então `DELETE /api/me` **não** limpa o cookie do refresh token. O front-end chama `POST /api/auth/logout` em seguida (público e idempotente). Se não chamar, o próximo `refresh` falha com 401 `INVALID_REFRESH_TOKEN` (a linha foi apagada em cascata) e limpa o cookie. O access token emitido antes continua válido por até 15 minutos, mas sem efeito: `GET /api/me` responde 404 `USER_NOT_FOUND`, `start` responde 401 `INVALID_TOKEN`, e as demais rotas de `/api/me/tickets` respondem 404 (`complete`, `solution`, `ci/refresh`) ou vazio (listagem própria); a listagem de disponíveis mostra o catálogo. Nada de outra pessoa é exposto.
+
 ## 12. Decisões da Parte 2
 
 | # | Decisão |
@@ -285,9 +298,7 @@ Solução: as chaves estrangeiras de `user_ticket` e de `refresh_token` para `ap
 
 ## 13. Em aberto (Parte 2)
 
-- Rotas administrativas completas (dependem de RN-38).
-- Como a plataforma identifica um mantenedor (provavelmente uma lista de `githubId` autorizados na configuração).
-- Fluxo da confirmação em `DELETE /api/me` (RN-40).
+- Rotas administrativas e identificação de mantenedores: resolvidas na Parte 7 (seção 35).
 
 ## 14. Parte 3: Login com GitHub, JWT e refresh token
 
@@ -408,7 +419,7 @@ Dependência: `authentication → user` (já prevista na seção 3). Nos control
 | `/oauth2/**`, `/login/**`, `/error`, `GET /actuator/health` | Público (login e verificação de saúde) |
 | `POST /api/auth/refresh`, `POST /api/auth/logout` | Público, mas exigem o cookie do refresh token. O cabeçalho `Authorization` é **ignorado** nessas duas rotas |
 | `/api/me/**` | Exige access token válido |
-| `/api/admin/**` | **Negado a todos** até definirmos os mantenedores (ver seção 22) |
+| `/api/admin/**` | Só **mantenedores** (autoridade `ROLE_MAINTAINER`, vinda do claim `roles` do access token). Sem token: 401. Usuário comum: 403 `FORBIDDEN` (seção 35) |
 | Qualquer outra rota fora de `/api` | Negada; sem login, responde 404 (nunca redireciona) |
 
 **Duas cadeias de filtros.** A cadeia da API (`/api/**`) é sem sessão, sem CSRF e valida o JWT. A cadeia do login (todo o resto) usa `oauth2Login` e só guarda uma sessão temporária durante o login. A página de login que o Spring geraria foi desativada: `/login` não existe.
@@ -480,7 +491,7 @@ Se dois logins do mesmo usuário chegarem juntos no primeiro acesso, os dois pod
 | A-39 | `app.security.cookie-secure` tem padrão `true`; só o perfil `dev` e os testes usam `false` |
 | A-40 | `Authorization` ignorado em `/api/auth/refresh` e `/api/auth/logout` |
 | A-41 | Login que falha redireciona ao front com `?error=login_failed`, sem cookie e sem detalhes |
-| A-42 | `/api/admin/**` negado a todos até definirmos os mantenedores; `GET /actuator/health` público |
+| A-42 | `/api/admin/**` negado a todos até definirmos os mantenedores (**substituída pela A-68**); `GET /actuator/health` público |
 | A-43 | A limpeza diária apaga só refresh tokens vencidos; os revogados ainda válidos ficam para detectar reuso (A-21) |
 | A-44 | `RefreshTokenService.rotate` devolve `Optional` em vez de lançar exceção, para a revogação geral não ser desfeita pelo rollback |
 | A-45 | Não haverá página de desenvolvimento para obter o access token: o front-end entra em seguida e resolve isso |
@@ -490,8 +501,8 @@ Se dois logins do mesmo usuário chegarem juntos no primeiro acesso, os dois pod
 Resolvidos na implementação: validar o JWT com o suporte de *resource server* do Spring; URL de redirecionamento depois do login (`app.frontend.redirect-url`); limpeza periódica de refresh tokens expirados; primeiro access token em desenvolvimento (sem página de apoio, A-45).
 
 - **Onde o front-end é hospedado.** Se ficar no mesmo site da API (mesmo domínio ou subdomínios, ou atrás de um proxy reverso na mesma origem), o cookie `SameSite=Lax` funciona e o CORS fica simples. Em sites diferentes seria preciso `SameSite=None; Secure` e CORS com credenciais. Recomendação: mesmo site. **CORS ainda não foi configurado.**
-- Como identificar mantenedores em `/api/admin/**` (proposta: lista de `githubId` na configuração, refletida em uma claim do JWT). Enquanto isso, a rota fica negada.
-- **Conta apagada com access token ainda válido:** `GET /api/me` responde 404 `USER_NOT_FOUND` até o token expirar (no máximo 15 minutos). Decidir se deve ser 401.
+- Como identificar mantenedores em `/api/admin/**`: resolvido (A-66 a A-68, seção 35).
+- **Conta apagada com access token ainda válido:** resolvido (seção 11). `GET /api/me` continua 404 `USER_NOT_FOUND` até o token expirar (no máximo 15 minutos).
 - HS256 (uma só aplicação) ou RS256 (se outros serviços precisarem verificar o token), quando houver mais de um serviço.
 - O job de limpeza assume uma só instância da aplicação. Com várias, o `DELETE` é idempotente (só repete o trabalho); um lock só seria necessário se isso virasse problema.
 
@@ -792,6 +803,47 @@ A busca é sem diferenciar maiúsculas, com `lower(username) = lower(?)`, e o í
 - Histórico sem paginação: avaliar quando alguém tiver muitos concluídos.
 - Confirmar com `EXPLAIN`, em um banco com volume, que a busca por `username` usa o índice.
 
+## 35. Parte 7: Conta e administração
+
+Implementada na fase 9.
+
+### 35.1 Exclusão de conta (RN-40)
+
+`DELETE /api/me` com `{ "confirmUsername": "..." }`. A conta apagada é sempre a do token. O `UserService.delete` carrega o usuário, compara a confirmação com o username **atual do banco** (sem diferenciar maiúsculas), apaga o `User`, e o PostgreSQL apaga `user_ticket` e `refresh_token` em cascata (A-14). Confirmação errada: 422 `ACCOUNT_DELETION_NOT_CONFIRMED`; corpo ausente ou em branco: 400; conta inexistente: 404. O efeito sobre o cookie e sobre o access token antigo está na seção 11.
+
+### 35.2 Mantenedores e papéis no token
+
+```
+refresh ─▶ descobre o githubId do usuário (UserService)
+        ─▶ githubId está em app.admin.github-ids ?  roles = ["MAINTAINER"]  senão  roles = []
+        ─▶ JWT { sub, username, roles, iss, iat, exp }
+requisição ─▶ AuthenticatedUserJwtConverter: roles ─▶ autoridades ROLE_MAINTAINER
+SecurityConfig: /api/admin/** ─▶ hasRole("MAINTAINER")
+```
+
+Consequência aceita: a lista só é consultada na renovação do token, então retirar alguém dela vale em até 15 minutos (a duração do access token). A integridade do claim depende do segredo do JWT: quem o vazar consegue forjar um mantenedor.
+
+### 35.3 Decisões da Parte 7
+
+| # | Decisão |
+|---|---|
+| A-63 | Exclusão de conta imediata e definitiva, confirmada pelo username do banco (422 se diferente, 400 sem corpo); a cascata é do banco |
+| A-64 | `DELETE /api/me` não limpa o cookie (`user` não depende de `authentication`): o front-end chama `POST /api/auth/logout`; sem isso o `refresh` seguinte falha com 401 e limpa o cookie |
+| A-65 | Uma conta excluída durante um `start` (violação da FK `user_ticket_user_id_fkey`) responde 401 `INVALID_TOKEN`, igual a uma conta inexistente |
+| A-66 | Mantenedor é quem tem o `githubId` em `app.admin.github-ids` (`ADMIN_GITHUB_IDS`, vazia por padrão = ninguém) |
+| A-67 | O access token ganha o claim `roles`, decidido na renovação; retirar um mantenedor vale em até 15 minutos |
+| A-68 | `/api/admin/**` exige `ROLE_MAINTAINER` (401 sem token, 403 `FORBIDDEN` para usuário comum); substitui a A-42 |
+| A-69 | Chamados são cadastrados por `POST /api/admin/tickets`; o `chamado.yml` não é lido automaticamente e o cadastro não consulta o GitHub |
+| A-70 | A URL do template é validada por `@Pattern` (o módulo `ticket` não usa `github`); tags em `[a-z0-9-]` são criadas se não existirem |
+| A-71 | `PATCH /api/admin/tickets/{id}/active` usa `activate()`/`deactivate()` na entidade e nunca apaga nada |
+
+### 35.4 Em aberto (Parte 7)
+
+- Verificar no cadastro, pelo GitHub, que o repositório é mesmo um template (`isTemplate`).
+- Atualizar um chamado já cadastrado (título, descrição, tags) por endpoint.
+- Retenção de backups do banco (fase 10).
+- Reautenticar (login recente) para operações destrutivas, como a exclusão de conta.
+
 ## Histórico
 
 | Data | Alteração |
@@ -806,3 +858,4 @@ A busca é sem diferenciar maiúsculas, com `lower(username) = lower(?)`, e o í
 | 2026-12-26 | Módulo `github` implementado: pacotes `config` e `exception`, campo `isTemplate`, propriedade `github.api.workflow-file`, tradução de respostas (A-35, A-36) e validação com a API real (seção 32) |
 | 2026-12-28 | Parte 5 implementada (módulo `progress`, fase 7): `UserTicketWriter`, rotas de `/api/me/tickets`, decisões A-46 a A-55, código `TICKET_CONCURRENT_UPDATE` e correção da seção 28 (o refresh faz duas chamadas ao GitHub) |
 | 2026-12-28 | Parte 6 implementada (módulo `profile`, fase 8): perfil público, `last_login_at` e índice `lower(username)` (`V5`), decisões A-56 a A-62 e diagrama da seção 3 atualizado |
+| 2026-12-28 | Parte 7 (fase 9): exclusão de conta, mantenedores e endpoints de administração; decisões A-63 a A-71; A-42 substituída; seções 7.2, 7.4, 9, 11, 13, 18 e 22 atualizadas |

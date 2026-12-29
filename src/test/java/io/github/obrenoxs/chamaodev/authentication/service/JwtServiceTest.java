@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +37,22 @@ class JwtServiceTest {
         assertThat(jwt.getClaimAsString("iss")).isEqualTo(ISSUER);
         assertThat(jwt.getIssuedAt()).isEqualTo(now);
         assertThat(jwt.getExpiresAt()).isEqualTo(now.plus(ACCESS_TTL));
+    }
+
+    @Test
+    void generateAccessToken_shouldCarryAnEmptyRolesClaimByDefault() {
+        Jwt jwt = service.decoder().decode(service.generateAccessToken(42L, "breno"));
+
+        assertThat(jwt.getClaimAsStringList("roles")).isEmpty();
+    }
+
+    @Test
+    void generateAccessToken_shouldCarryTheRolesGiven() {
+        Jwt jwt = service.decoder().decode(service.generateAccessToken(42L, "breno", List.of("MAINTAINER")));
+
+        assertThat(jwt.getClaimAsStringList("roles")).containsExactly("MAINTAINER");
+        assertThat(jwt.getSubject()).isEqualTo("42");
+        assertThat(jwt.getClaimAsString("username")).isEqualTo("breno");
     }
 
     @Test

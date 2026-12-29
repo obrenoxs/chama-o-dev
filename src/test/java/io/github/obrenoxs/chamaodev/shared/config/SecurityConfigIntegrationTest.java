@@ -74,7 +74,7 @@ class SecurityConfigIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void adminRoutes_shouldBeClosedToEveryone() throws Exception {
+    void adminRoutes_shouldRejectAnonymousAndNonMaintainers() throws Exception {
         mockMvc.perform(get("/api/admin/anything"))
                 .andExpect(status().isUnauthorized());
 

@@ -20,6 +20,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -168,5 +170,48 @@ public class UserServiceTest {
                 .thenReturn(Optional.of(new User(1L, name, null, null)));
 
         assertThat(userService.findByUsername(name).username()).isEqualTo(name);
+    }
+
+    @Test
+    void delete_shouldDeleteWhenTheUsernameMatchesIgnoringCaseAndSpaces() {
+        User account = new User(GITHUB_ID, "Breno", "Breno", null);
+        when(userRepository.findById(5L)).thenReturn(Optional.of(account));
+
+        userService.delete(5L, "  bRENO ");
+
+        verify(userRepository).delete(account);
+    }
+
+    @Test
+    void delete_shouldRefuseAndDeleteNothingWhenTheConfirmationDoesNotMatch() {
+        when(userRepository.findById(5L)).thenReturn(Optional.of(new User(GITHUB_ID, "breno", "Breno", null)));
+
+        assertThatThrownBy(() -> userService.delete(5L, "outra-pessoa"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(ex.getCode()).isEqualTo("ACCOUNT_DELETION_NOT_CONFIRMED");
+                });
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void delete_shouldRefuseANullConfirmation() {
+        when(userRepository.findById(5L)).thenReturn(Optional.of(new User(GITHUB_ID, "breno", "Breno", null)));
+
+        assertThatThrownBy(() -> userService.delete(5L, null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo("ACCOUNT_DELETION_NOT_CONFIRMED"));
+    }
+
+    @Test
+    void delete_shouldAnswer404WhenTheAccountDoesNotExist() {
+        when(userRepository.findById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.delete(5L, "breno"))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(ex.getCode()).isEqualTo("USER_NOT_FOUND");
+                });
+        verify(userRepository, never()).delete(any(User.class));
     }
 }

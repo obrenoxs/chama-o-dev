@@ -6,6 +6,7 @@ import io.github.obrenoxs.chamaodev.authentication.service.JwtService;
 import io.github.obrenoxs.chamaodev.authentication.service.RefreshTokenCookies;
 import io.github.obrenoxs.chamaodev.authentication.service.RefreshTokenService;
 import io.github.obrenoxs.chamaodev.authentication.service.RefreshTokenService.Rotation;
+import io.github.obrenoxs.chamaodev.authentication.service.RoleResolver;
 import io.github.obrenoxs.chamaodev.shared.exception.BusinessException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
@@ -25,13 +26,15 @@ public class AuthController {
     private final RefreshTokenCookies cookies;
     private final JwtService jwtService;
     private final AppSecurityProperties properties;
+    private final RoleResolver roleResolver;
 
     public AuthController(RefreshTokenService refreshTokenService, RefreshTokenCookies cookies,
-                          JwtService jwtService, AppSecurityProperties properties) {
+                          JwtService jwtService, AppSecurityProperties properties, RoleResolver roleResolver) {
         this.refreshTokenService = refreshTokenService;
         this.cookies = cookies;
         this.jwtService = jwtService;
         this.properties = properties;
+        this.roleResolver = roleResolver;
     }
 
     @PostMapping("/refresh")
@@ -45,7 +48,8 @@ public class AuthController {
                     "Sessão inválida ou expirada. Faça login novamente.");
         }
 
-        String accessToken = jwtService.generateAccessToken(rotation.userId(), rotation.username());
+        String accessToken = jwtService.generateAccessToken(
+                rotation.userId(), rotation.username(), roleResolver.rolesOf(rotation.userId()));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookies.create(rotation.token()).toString())
                 .cacheControl(CacheControl.noStore())
