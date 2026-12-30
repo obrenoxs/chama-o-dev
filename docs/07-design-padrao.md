@@ -12,7 +12,7 @@ Página creme com um grande círculo azul-marinho no canto superior direito e um
 
 1. Topo: logo e nome "Chama o Dev" à esquerda; "Catálogo" e "Como funciona" à direita.
 2. Título "Tem um chamado aberto. Chama o Dev." com a segunda frase em laranja escuro.
-3. Texto de apoio e os números do projeto (chamados, níveis, Java).
+3. Texto de apoio. Os números do projeto (chamados, níveis, Java), que aparecem na imagem 01, foram retirados.
 4. Cartão de entrada à direita: "Comece seu primeiro chamado", botão "Entrar com GitHub" e o link "ver o catálogo sem entrar".
 
 ## 3. Cores
@@ -105,7 +105,7 @@ Sentenças curtas, verbo primeiro nos botões, sem pontuação final em rótulos
 
 | Tela | Decisão |
 | --- | --- |
-| Home | Círculo azul-marinho no canto, título, números do projeto e cartão de entrada (seção 2) |
+| Home | Círculo azul-marinho no canto, título e cartão de entrada (seção 2) |
 | Catálogo | Grade de cards em formato de ticket (3 por linha), filtro de nível em segmentos, filtro de tipo opcional, paginação de 10 em 10. Sem filtro por tag no MVP (a API filtra só por nível e tipo) |
 | Detalhe do chamado | Disponível: duas colunas, com cartão de ações à direita. Em andamento e concluído: jornada em 3 etapas (Iniciado, Resolver, Entregar) |
 | Meus chamados | Em andamento em cards com botão Continuar; concluídos em lista compacta com selo de CI e data |
@@ -131,3 +131,4 @@ Mensagens de erro do detalhe: link inválido, repositório privado ou inexistent
 | 2026-12-30 | Cores de apoio registradas a partir das telas (item 13.03) |
 | 2026-12-30 | Ampliação de 25% em telas a partir de 1024 px |
 | 2026-12-30 | Página na largura da janela, círculos de fundo e avatar no cabeçalho |
+| 2026-12-30 | Home sem os números do projeto; páginas curtas (home, como funciona, avisos) centralizadas na altura |

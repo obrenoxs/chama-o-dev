@@ -143,7 +143,7 @@ Um único módulo (`shared/api`) com: base `/api`, `Content-Type` JSON, anexo do
 
 | Tela (protótipo) | Rotas da API |
 |---|---|
-| 01 Home | nenhuma (só números fixos do projeto) |
+| 01 Home | nenhuma |
 | 02 Catálogo, 11 Sem resultados | `GET /api/tickets` (visitante) ou `GET /api/me/tickets/available` (logado), com `difficulty`, `type`, `page`, `size` |
 | 03, 04, 05 Detalhe (3 estados) | `GET /api/tickets/{id}`; se logado, `GET /api/me/tickets` para saber o estado; `POST /start`, `POST /complete`, `PUT /solution`, `POST /ci/refresh` em `/api/me/tickets/{id}` |
 | 06, 10 Meus chamados | `GET /api/me/tickets?status=IN_PROGRESS` e `?status=COMPLETED` |

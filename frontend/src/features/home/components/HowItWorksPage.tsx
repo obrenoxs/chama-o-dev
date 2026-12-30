@@ -17,7 +17,7 @@ const GOOD_TO_KNOW = [
 
 export function HowItWorksPage() {
   return (
-    <div className="flex flex-col gap-4 py-4">
+    <div className="my-auto flex flex-col gap-4 py-4">
       <header>
         <h1 className="text-title font-extrabold">Como funciona</h1>
         {/* Narrow enough to stay clear of the navy circle */}
