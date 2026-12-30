@@ -89,6 +89,10 @@ Regra de ênfase: no máximo um botão laranja por tela.
 
 Base de 4 px (múltiplos de 8 na maior parte). Cantos: 20 px em cartões, 12 px em botões e campos, pílula em chips. Sem sombras; o destaque vem da cor e da borda.
 
+### Telas grandes
+
+Os tamanhos deste documento são os do quadro do protótipo, com 680 px de largura. A partir de **1024 px** de janela, tudo é ampliado em **25%** (conteúdo de 850 px, texto de 17,5 px, tags de 13,75 px), mantendo as proporções. Abaixo disso, valem os tamanhos deste documento. No código, é a fonte base (`html`) que muda, por isso todo tamanho é escrito em `rem`.
+
 ## 7. Tom do texto
 
 Sentenças curtas, verbo primeiro nos botões, sem pontuação final em rótulos. Exemplos: "Entrar com GitHub", "Ver o catálogo", "Iniciar chamado", "Entregar solução". Mensagens de erro dizem o que houve e o que fazer.
@@ -121,3 +125,4 @@ Mensagens de erro do detalhe: link inválido, repositório privado ou inexistent
 | 2026-12-10 | Catálogo (grade de tickets) e detalhe do chamado (três estados) aprovados |
 | 2026-12-10 | Meus chamados e perfil público aprovados |
 | 2026-12-30 | Cores de apoio registradas a partir das telas (item 13.03) |
+| 2026-12-30 | Ampliação de 25% em telas a partir de 1024 px |

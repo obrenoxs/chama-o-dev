@@ -28,6 +28,14 @@ function contrast(text: string, background: string): number {
   return (light + 0.05) / (dark + 0.05)
 }
 
+describe('wide screens', () => {
+  const styles = readFileSync(`${import.meta.dirname}/../src/styles/index.css`, 'utf-8')
+
+  it('scales from 1024px up, relative to the size the user chose', () => {
+    expect(styles).toMatch(/@media \(width >= 64rem\) \{\s*html \{\s*font-size: 125%;/)
+  })
+})
+
 describe('design tokens', () => {
   it.each([
     ['cream', '#f6efe3'],

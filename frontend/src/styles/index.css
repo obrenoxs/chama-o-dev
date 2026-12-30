@@ -8,6 +8,17 @@
 }
 
 @layer base {
+  /*
+   * docs/07, section 6: the prototype is a 680px frame, too small on a desktop monitor.
+   * Every size is in rem, so this scales the whole layout and keeps its proportions.
+   * A percentage keeps the font size chosen by the user in the browser.
+   */
+  @media (width >= 64rem) {
+    html {
+      font-size: 125%;
+    }
+  }
+
   body {
     @apply bg-cream font-sans text-body text-navy;
   }

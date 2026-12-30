@@ -272,6 +272,8 @@ O documento 07 vira o **tema do Tailwind** (e só ele). Cor, fonte, raio e espa�
 | Fontes | Plus Jakarta Sans (texto), JetBrains Mono (tags, tipo, CI) | |
 | Raios | 20 px cartões, 12 px botões e campos, pílula nos chips | |
 
+Em janelas a partir de 1024 px, a fonte base sobe para 125% e o layout inteiro cresce junto (documento 07, seção 6).
+
 Sem sombras. Contraste: laranja `#FF7A1A` nunca como cor de texto sobre creme. Os componentes de `shared/ui` seguem a tabela de componentes do documento 07 (seção 5).
 
 **Acessibilidade (mínimo):** HTML semântico, foco visível, rótulo em todo campo, botão é `button` e link é `a`, texto alternativo nas imagens, navegação por teclado nas ações principais.
