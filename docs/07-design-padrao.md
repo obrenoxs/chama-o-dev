@@ -29,6 +29,23 @@ Página creme com um grande círculo azul-marinho no canto superior direito e um
 
 O laranja `#FF7A1A` não deve ser usado como cor de texto sobre creme (contraste baixo); use o laranja escuro. Texto sobre laranja é sempre azul-marinho.
 
+### Cores de apoio
+
+Lidas das imagens de `docs/telas/`.
+
+| Papel | Hex |
+| --- | --- |
+| Texto de apoio | `#5C5963` |
+| Fundo de tags e do filtro em segmentos | `#EFE6D5` |
+| Cartão apagado (etapa que não é a atual) | `#FCF7EE` |
+| Linha tracejada do ticket | `#CDBFA6` |
+| Borda do botão secundário e etapa pendente | `#B9AD97` |
+| Etapa concluída e borda do cartão entregue | `#2FA36B` |
+| Marcador de etapa já passada | `#60B689` |
+| Ação destrutiva (excluir conta), com texto branco `#FFFFFF` | `#B42318` |
+
+O laranja escuro `#D9580A` sobre creme só passa no contraste para texto grande: use-o em títulos, nunca em texto corrido.
+
 ### Níveis e estados
 
 | Item | Fundo | Texto |
@@ -101,3 +118,4 @@ Mensagens de erro do detalhe: link inválido, repositório privado ou inexistent
 | 2026-12-10 | Home aprovada (círculo azul-marinho, cartão de entrada); paleta, tipografia e componentes definidos |
 | 2026-12-10 | Catálogo (grade de tickets) e detalhe do chamado (três estados) aprovados |
 | 2026-12-10 | Meus chamados e perfil público aprovados |
+| 2026-12-30 | Cores de apoio registradas a partir das telas (item 13.03) |

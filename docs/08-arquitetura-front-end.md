@@ -268,6 +268,7 @@ O documento 07 vira o **tema do Tailwind** (e só ele). Cor, fonte, raio e espa�
 | `orange-dark` | `#D9580A` | Texto de destaque sobre creme |
 | `yellow-soft` | `#FFE6A3` | Formas de apoio |
 | níveis e CI | tabela da seção 3 do documento 07 | `LevelChip` e `CiBadge` |
+| cores de apoio | tabela "Cores de apoio" do documento 07 | Texto de apoio, tags, etapas, ação destrutiva |
 | Fontes | Plus Jakarta Sans (texto), JetBrains Mono (tags, tipo, CI) | |
 | Raios | 20 px cartões, 12 px botões e campos, pílula nos chips | |
 
@@ -317,7 +318,6 @@ Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes
 ## 12. Em aberto
 
 - Endereço estável do back-end no Railway para o *rewrite* da Vercel (domínio próprio ou a URL gerada).
-- Cores das telas que não estão na tabela da seção 8 (vermelho da exclusão de conta, verde das etapas, texto de apoio, fundo das tags): registrar no documento 07 no item 13.03.
 - Fora do MVP (item 12.06): filtro por tag no catálogo, modo escuro, nome da empresa fictícia e "membro desde" (seção 6.2).
 
 ## Histórico
