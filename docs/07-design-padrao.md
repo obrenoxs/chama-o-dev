@@ -43,6 +43,8 @@ Lidas das imagens de `docs/telas/`.
 | Etapa concluída e borda do cartão entregue | `#2FA36B` |
 | Marcador de etapa já passada | `#60B689` |
 | Ação destrutiva (excluir conta), com texto branco `#FFFFFF` | `#B42318` |
+| Aviso (GitHub indisponível): fundo e borda, com o texto do nível médio | `#FFF4D6` e `#E0B84A` |
+| Erro de campo: texto e borda | `#A32D2D` e `#E24B4A` |
 
 O laranja escuro `#D9580A` sobre creme só passa no contraste para texto grande: use-o em títulos, nunca em texto corrido.
 

@@ -1,6 +1,12 @@
 @import 'tailwindcss';
 @import './theme.css';
 
+/* docs/07: card borders are 0.5px */
+@utility border-hairline {
+  border-style: solid;
+  border-width: 0.5px;
+}
+
 @layer base {
   body {
     @apply bg-cream font-sans text-body text-navy;

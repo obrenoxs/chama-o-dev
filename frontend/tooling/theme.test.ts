@@ -57,6 +57,8 @@ describe('design tokens', () => {
     ['cream', 'navy'],
     ['white', 'danger'],
     ['on-easy', 'easy'],
+    ['on-medium', 'warning'],
+    ['error', 'paper'],
     ['on-medium', 'medium'],
     ['on-hard', 'hard'],
     ['on-ci-unavailable', 'ci-unavailable'],
