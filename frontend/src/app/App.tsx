@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import { AuthCallbackPage } from '../features/auth/components/AuthCallbackPage.tsx'
+import { LogoutButton } from '../features/auth/components/LogoutButton.tsx'
 import { ProtectedRoute } from '../features/auth/components/ProtectedRoute.tsx'
 import { SessionExpiredPage } from '../features/auth/components/SessionExpiredPage.tsx'
 import { AppLayout } from './AppLayout.tsx'
@@ -31,7 +32,7 @@ export function App() {
             path="/conta"
             element={
               <ProtectedRoute>
-                <ProvisionalPage title="Minha conta" />
+                <ProvisionalPage title="Minha conta" action={<LogoutButton />} />
               </ProtectedRoute>
             }
           />

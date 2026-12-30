@@ -10,12 +10,13 @@ type HeaderProps = {
 
 export function Header({ links, actions }: HeaderProps) {
   return (
-    <header className="mx-auto flex w-full max-w-page flex-wrap items-center justify-between gap-3 p-6">
+    <header className="mx-auto flex w-full max-w-page flex-wrap items-center justify-between gap-3 p-6 lg:px-10">
       <Link to="/" className="flex items-center gap-2.5 font-extrabold">
         <img src={logo} alt="" className="size-8" />
         Chama o Dev
       </Link>
-      <div className="flex items-center gap-4">
+      {/* From xl up the menu sits on the navy circle, as in the prototype */}
+      <div className="flex items-center gap-4 xl:text-cream">
         <nav aria-label="Principal">
           <ul className="flex gap-4">
             {links.map((link) => (

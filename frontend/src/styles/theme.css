@@ -52,8 +52,8 @@
   --radius-control: 0.75rem;
   --radius-tag: 0.375rem;
 
-  /* The prototype frames are 680px wide, exported at 2x */
-  --container-page: 42.5rem;
+  /* Up to this width the page fills the window, with the margins of the prototype */
+  --container-page: 70rem;
 
   --shadow-*: initial;
 }

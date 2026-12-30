@@ -91,7 +91,11 @@ Base de 4 px (múltiplos de 8 na maior parte). Cantos: 20 px em cartões, 12 px 
 
 ### Telas grandes
 
-Os tamanhos deste documento são os do quadro do protótipo, com 680 px de largura. A partir de **1024 px** de janela, tudo é ampliado em **25%** (conteúdo de 850 px, texto de 17,5 px, tags de 13,75 px), mantendo as proporções. Abaixo disso, valem os tamanhos deste documento. No código, é a fonte base (`html`) que muda, por isso todo tamanho é escrito em `rem`.
+Os tamanhos deste documento são os do quadro do protótipo, com 680 px de largura. A partir de **1024 px** de janela, texto e componentes são ampliados em **25%** (texto de 17,5 px, tags de 13,75 px). Abaixo disso, valem os tamanhos deste documento. No código, é a fonte base (`html`) que muda, por isso todo tamanho é escrito em `rem`.
+
+A página **ocupa a largura da janela**, com o logo à esquerda, o menu à direita e margens pequenas, como no protótipo, até **1400 px**; acima disso fica centralizada. Os círculos de fundo seguem as proporções do quadro (o azul-marinho a partir de 1280 px, onde o menu cabe inteiro sobre ele, com texto creme; o amarelo a partir de 768 px).
+
+Com o usuário logado, o cabeçalho mostra o menu e o avatar, que leva à conta. O botão **Sair** fica na página da conta (tela 15).
 
 ## 7. Tom do texto
 
@@ -126,3 +130,4 @@ Mensagens de erro do detalhe: link inválido, repositório privado ou inexistent
 | 2026-12-10 | Meus chamados e perfil público aprovados |
 | 2026-12-30 | Cores de apoio registradas a partir das telas (item 13.03) |
 | 2026-12-30 | Ampliação de 25% em telas a partir de 1024 px |
+| 2026-12-30 | Página na largura da janela, círculos de fundo e avatar no cabeçalho |

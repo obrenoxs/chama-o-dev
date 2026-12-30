@@ -20,7 +20,7 @@ export function LogoutButton() {
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-center gap-1">
       <Button variant="secondary" disabled={pending} onClick={() => void handleClick()}>
         Sair
       </Button>

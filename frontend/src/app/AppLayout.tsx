@@ -1,7 +1,7 @@
-import { Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 import { LoginButton } from '../features/auth/components/LoginButton.tsx'
-import { LogoutButton } from '../features/auth/components/LogoutButton.tsx'
 import { useSession } from '../features/auth/hooks/useSession.ts'
+import { Avatar } from '../shared/ui/Avatar.tsx'
 import { Header } from '../shared/layout/Header.tsx'
 import { PageLayout } from '../shared/layout/PageLayout.tsx'
 
@@ -14,10 +14,10 @@ export function AppLayout() {
 
   const actions =
     status === 'authenticated' ? (
-      <>
-        <span>{user.username}</span>
-        <LogoutButton />
-      </>
+      // Logout lives on the account page (screen 15), as in the prototype header
+      <Link to="/conta" aria-label={`Minha conta (${user.username})`} className="rounded-full">
+        <Avatar name={user.name ?? user.username} />
+      </Link>
     ) : status === 'restoring' ? null : (
       <LoginButton variant="text" />
     )

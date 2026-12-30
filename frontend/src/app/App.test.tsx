@@ -104,6 +104,19 @@ describe('login callback', () => {
   })
 })
 
+describe('header of a logged user', () => {
+  it('has the sections of the prototype and the way to the account', async () => {
+    loggedIn()
+    renderApp('/')
+
+    const account = await screen.findByRole('link', { name: 'Minha conta (anasouza)' })
+
+    expect(account).toHaveAttribute('href', '/conta')
+    expect(account).toHaveTextContent('AS')
+    expect(screen.getByRole('link', { name: 'Meus chamados' })).toBeInTheDocument()
+  })
+})
+
 describe('end of session', () => {
   it('logs out and goes home', async () => {
     loggedIn()
