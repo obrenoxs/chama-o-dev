@@ -23,3 +23,13 @@ HELP.md
 
 # Tokens locais do HTTP Client (nunca versionar)
 http/http-client.private.env.json
+
+# Front-end
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/.vite/
+frontend/.env.local
+frontend/.env.*.local

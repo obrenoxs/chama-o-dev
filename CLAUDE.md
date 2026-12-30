@@ -51,3 +51,14 @@ Migrações Flyway em `src/main/resources/db/migration` (`V<n>__descricao.sql`).
 
 ## Como trabalhar com o Breno
 O plano das fases fica em `.claude/plano/` (o status verdadeiro vem do `git log`). Use `/implementar-item <número>` para cada item e `/fechar-fase <número>` no fim. Em itens marcados **[SENSÍVEL]**, apresente o plano e espere o OK antes de editar. Seja honesto sobre o que não conseguiu verificar. Se algo no plano parecer errado ou inseguro, diga antes de implementar.
+
+## Front-end (`frontend/`, docs/08, docs/07 e docs/telas)
+React + TypeScript (estrito) + Vite, React Router, TanStack Query, Tailwind, Vitest + Testing Library + MSW, Playwright. Organização por funcionalidade e depois por camada (`features/<nome>/components|hooks|api.ts|types.ts`, `shared/`). Uma funcionalidade não importa de outra; `shared/` não importa de `features/`.
+- **Comandos** (sempre com `--prefix frontend`): `npm --prefix frontend run dev` (proxy para a API local em `localhost:8080`), `dev:mock` (API simulada com MSW), `verify` (lint, tipos, testes e build). Um item de front só está pronto com `npm --prefix frontend run verify` verde.
+- Código e nomes em **inglês**; textos da interface em **português do Brasil**, no tom do doc 07. Commits: `feat(frontend): ...`, `test(frontend): ...`, `build(frontend): ...`.
+- **Design:** cor, fonte, raio e espaçamento vêm só do tema do Tailwind (doc 07). Nenhum valor solto nos componentes. Cada tela é conferida com `/conferir-tela` contra a imagem de `docs/telas/`.
+- **API:** só pelo cliente de `shared/api`. Tipos baseados nos DTOs reais do back-end; **nunca invente campos**. Mensagens decididas pelo `code` do erro (doc 05, seção 9), nunca pelo texto.
+- **Segurança (inegociável):** access token só em memória; nada em `localStorage`, `sessionStorage`, URL ou log; renovação em fila única (inclusive entre abas); limpar o cache da API no logout; nenhum segredo em `VITE_*` (tudo isso vai para o navegador); sem `dangerouslySetInnerHTML` nem HTML vindo da API; links externos só `https://github.com/` com `rel="noopener noreferrer"`.
+- **Dependências:** só as do doc 08. Pacote novo exige justificativa e o OK do Breno. `package-lock.json` versionado e `npm ci` nos scripts. Não rode `npm install -g`, `npm publish`, nem a CLI da Vercel.
+- **Versões:** confira sempre na documentação oficial; não assuma de memória.
+- Acessibilidade mínima: HTML semântico, foco visível, rótulo em todo campo, navegação por teclado.
