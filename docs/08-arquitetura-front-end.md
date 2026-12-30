@@ -25,7 +25,29 @@
 | Qualidade | ESLint (com regras de acessibilidade) e verificação de tipos | Portão do `npm run verify` |
 | Hospedagem | Vercel | Serve o front e repassa a API para o Railway (seção 9) |
 
-**Versões:** na hora do scaffold (item 13.02), o Claude Code confere as versões estáveis atuais na documentação oficial de cada pacote, fixa-as e registra aqui. Nenhum número é assumido de memória.
+**Versões** (conferidas no registro do npm em 2026-12-30, fixas no `package.json` e no lock):
+
+| Peça | Versão |
+|---|---|
+| Node.js (`frontend/.nvmrc`, usado também no CI) | 26.15.1 |
+| `react`, `react-dom` | 19.3.1 |
+| `react-router` | 8.5.5 |
+| `@tanstack/react-query` | 5.109.0 |
+| `vite` / `@vitejs/plugin-react` | 8.4.6 / 6.4.0 |
+| `typescript` | 6.0.3 |
+| `tailwindcss` / `@tailwindcss/vite` | 4.3.5 |
+| `vitest` / `jsdom` | 5.1.2 / 31.3.0 |
+| `@testing-library/react`, `dom`, `jest-dom`, `user-event` | 16.3.3, 10.4.2, 8.0.0, 14.6.15 |
+| `msw` | 3.0.13 |
+| `@playwright/test` | 1.66.1 |
+| `eslint` / `@eslint/js` / `typescript-eslint` | 10.17.0 / 10.0.1 / 8.79.0 |
+| `eslint-plugin-jsx-a11y` / `eslint-plugin-react-hooks` / `globals` | 6.10.2 / 7.1.1 / 17.15.1 |
+| `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono` | 6.0.1 |
+
+Duas combinações não são as mais novas ou não são oficiais:
+
+- **TypeScript 6.0, não 7:** o `typescript-eslint` só aceita versões abaixo da 6.1.
+- **ESLint 10 com `eslint-plugin-jsx-a11y`:** o plugin declara suporte só até a 9 (que não tem mais suporte). O `overrides` do `package.json` força a combinação, e o teste `tooling/lint.test.ts` prova que as regras de acessibilidade continuam acusando erros. Quando o plugin declarar o ESLint 10, o `overrides` sai.
 
 ## 3. Onde fica e como se organiza
 
@@ -38,6 +60,7 @@ frontend/
 ├── index.html
 ├── public/                           favicon e logos (de docs/identidade)
 ├── scripts/                          capturas de tela (Playwright)
+├── tooling/                          testes das próprias ferramentas (lint)
 └── src/
     ├── main.tsx
     ├── app/                          App, rotas, provedores
@@ -293,7 +316,6 @@ Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes
 
 ## 12. Em aberto
 
-- Versões exatas dos pacotes (item 13.02).
 - Endereço estável do back-end no Railway para o *rewrite* da Vercel (domínio próprio ou a URL gerada).
 - Cores das telas que não estão na tabela da seção 8 (vermelho da exclusão de conta, verde das etapas, texto de apoio, fundo das tags): registrar no documento 07 no item 13.03.
 - Fora do MVP (item 12.06): filtro por tag no catálogo, modo escuro, nome da empresa fictícia e "membro desde" (seção 6.2).
@@ -304,3 +326,4 @@ Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes
 |---|---|
 | 2026-12-29 | Versão inicial |
 | 2026-12-29 | Revisão contra o back-end (item 13.01): formatos das respostas, dados que faltam na API e ajustes nas regras de sessão |
+| 2026-12-30 | Versões dos pacotes registradas (item 13.02) |
