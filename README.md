@@ -353,6 +353,7 @@ Tudo o que define o projeto está em [`docs/`](docs/).
 | [05. Arquitetura](docs/05-arquitetura.md) | Módulos, endpoints, JWT e integração com o GitHub |
 | [06. Identidade visual](docs/06-identidade-visual.md) | Logo, paleta e tipografia |
 | [07. Design padrão](docs/07-design-padrao.md) | Regras visuais e telas aprovadas |
+| [08. Arquitetura do front-end](docs/08-arquitetura-front-end.md) | Organização do front, sessão, rotas e contrato com a API |
 
 ## Roadmap
 
