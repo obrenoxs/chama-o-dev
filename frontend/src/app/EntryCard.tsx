@@ -16,7 +16,7 @@ export function EntryCard() {
   const logged = status === 'authenticated'
 
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-3 text-center">
       <h2 className="text-section font-extrabold">
         {logged ? `Que bom te ver, ${user.name ?? user.username}` : 'Comece seu primeiro chamado'}
       </h2>
@@ -35,7 +35,7 @@ export function EntryCard() {
       ) : (
         <>
           <LoginButton />
-          <p className="text-center text-muted">
+          <p className="text-muted">
             ou{' '}
             <Link to="/chamados" className="underline">
               ver o catálogo sem entrar
