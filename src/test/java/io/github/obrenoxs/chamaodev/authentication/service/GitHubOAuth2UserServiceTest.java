@@ -60,6 +60,22 @@ class GitHubOAuth2UserServiceTest {
     }
 
     @Test
+    void loadUser_shouldAcceptNullFieldsAsGitHubSendsThem() {
+        Map<String, Object> attributes = attributes(987, "breno", null, null);
+        attributes.put("name", null);
+        attributes.put("email", null);
+        attributes.put("company", null);
+        when(delegate.loadUser(request)).thenReturn(githubUser(attributes));
+        when(userService.upsert(987L, "breno", null, null)).thenReturn(new User(987L, "breno", null, null));
+
+        OAuth2User result = service.loadUser(request);
+
+        assertThat(result.getAttributes()).containsEntry("email", null);
+        assertThatThrownBy(() -> result.getAttributes().put("login", "other"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void loadUser_shouldRejectResponseWithoutId() {
         Map<String, Object> attributes = attributes(987, "breno", "Breno", null);
         attributes.remove("id");
