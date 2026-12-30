@@ -99,7 +99,7 @@ Regras de dependência (como no back-end): uma funcionalidade **não importa** d
 | `/sessao-expirada` | Sessão expirada | Público |
 | `*` | 404 | Público |
 
-Rota protegida sem sessão: leva ao login e **volta** para onde o usuário estava. Como a ida ao GitHub recarrega a página, **só o caminho de origem** é guardado no `sessionStorage` (nunca token nem outro dado), aceito apenas se for interno (começa com `/`, mas não com `//` nem `/\`) e apagado depois de usado.
+Rota protegida sem sessão: a própria página mostra "Entre para continuar" com o botão de login (o visitante não é mandado ao GitHub sem pedir) e, depois do login, **volta** para onde o usuário estava. Como a ida ao GitHub recarrega a página, **só o caminho de origem** é guardado no `sessionStorage` (nunca token nem outro dado), aceito apenas se for interno (começa com `/`, mas não com `//` nem `/\`) e apagado depois de usado.
 
 O catálogo exige `difficulty` na API (documento 05, seção 7.1): por isso o filtro de nível é um controle em segmentos com **um nível sempre selecionado** (padrão: fácil), nunca "todos".
 
