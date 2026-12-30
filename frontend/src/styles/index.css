@@ -1,0 +1,55 @@
+@import 'tailwindcss';
+@import './theme.css';
+
+/* docs/07: card borders are 0.5px */
+@utility border-hairline {
+  border-style: solid;
+  border-width: 0.5px;
+}
+
+/*
+ * Background circles, in the proportions of the 680px prototype frame. Above the page
+ * width they stay with the content, so the header is over the dark one at any size.
+ */
+@utility circle-navy {
+  --frame: min(100vw, var(--container-page));
+  position: absolute;
+  top: calc(var(--frame) * -0.279);
+  right: calc((100% - var(--frame)) / 2 - var(--frame) * 0.162);
+  width: calc(var(--frame) * 0.485);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: var(--color-navy);
+}
+
+@utility circle-yellow {
+  --frame: min(100vw, var(--container-page));
+  position: absolute;
+  bottom: calc(var(--frame) * -0.044);
+  left: calc((100% - var(--frame)) / 2 - var(--frame) * 0.044);
+  width: calc(var(--frame) * 0.132);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: var(--color-yellow-soft);
+}
+
+@layer base {
+  /*
+   * docs/07, section 6: the prototype is a 680px frame, too small on a desktop monitor.
+   * Every size is in rem, so this scales the whole layout and keeps its proportions.
+   * A percentage keeps the font size chosen by the user in the browser.
+   */
+  @media (width >= 64rem) {
+    html {
+      font-size: 125%;
+    }
+  }
+
+  body {
+    @apply bg-cream font-sans text-body text-navy;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-orange-dark;
+  }
+}

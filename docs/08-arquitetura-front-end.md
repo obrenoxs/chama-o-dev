@@ -25,7 +25,29 @@
 | Qualidade | ESLint (com regras de acessibilidade) e verificação de tipos | Portão do `npm run verify` |
 | Hospedagem | Vercel | Serve o front e repassa a API para o Railway (seção 9) |
 
-**Versões:** na hora do scaffold (item 13.02), o Claude Code confere as versões estáveis atuais na documentação oficial de cada pacote, fixa-as e registra aqui. Nenhum número é assumido de memória.
+**Versões** (conferidas no registro do npm em 2026-12-30, fixas no `package.json` e no lock):
+
+| Peça | Versão |
+|---|---|
+| Node.js (`frontend/.nvmrc`, usado também no CI) | 26.15.1 |
+| `react`, `react-dom` | 19.3.1 |
+| `react-router` | 8.5.5 |
+| `@tanstack/react-query` | 5.109.0 |
+| `vite` / `@vitejs/plugin-react` | 8.4.6 / 6.4.0 |
+| `typescript` | 6.0.3 |
+| `tailwindcss` / `@tailwindcss/vite` | 4.3.5 |
+| `vitest` / `jsdom` | 5.1.2 / 31.3.0 |
+| `@testing-library/react`, `dom`, `jest-dom`, `user-event` | 16.3.3, 10.4.2, 8.0.0, 14.6.15 |
+| `msw` | 3.0.13 |
+| `@playwright/test` | 1.66.1 |
+| `eslint` / `@eslint/js` / `typescript-eslint` | 10.17.0 / 10.0.1 / 8.79.0 |
+| `eslint-plugin-jsx-a11y` / `eslint-plugin-react-hooks` / `globals` | 6.10.2 / 7.1.1 / 17.15.1 |
+| `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono` | 6.0.1 |
+
+Duas combinações não são as mais novas ou não são oficiais:
+
+- **TypeScript 6.0, não 7:** o `typescript-eslint` só aceita versões abaixo da 6.1.
+- **ESLint 10 com `eslint-plugin-jsx-a11y`:** o plugin declara suporte só até a 9 (que não tem mais suporte). O `overrides` do `package.json` força a combinação, e o teste `tooling/lint.test.ts` prova que as regras de acessibilidade continuam acusando erros. Quando o plugin declarar o ESLint 10, o `overrides` sai.
 
 ## 3. Onde fica e como se organiza
 
@@ -38,6 +60,7 @@ frontend/
 ├── index.html
 ├── public/                           favicon e logos (de docs/identidade)
 ├── scripts/                          capturas de tela (Playwright)
+├── tooling/                          testes das próprias ferramentas (lint)
 └── src/
     ├── main.tsx
     ├── app/                          App, rotas, provedores
@@ -76,7 +99,7 @@ Regras de dependência (como no back-end): uma funcionalidade **não importa** d
 | `/sessao-expirada` | Sessão expirada | Público |
 | `*` | 404 | Público |
 
-Rota protegida sem sessão: leva ao login e **volta** para onde o usuário estava (só o caminho, nunca dado sensível).
+Rota protegida sem sessão: a própria página mostra "Entre para continuar" com o botão de login (o visitante não é mandado ao GitHub sem pedir) e, depois do login, **volta** para onde o usuário estava. Como a ida ao GitHub recarrega a página, **só o caminho de origem** é guardado no `sessionStorage` (nunca token nem outro dado), aceito apenas se for interno (começa com `/`, mas não com `//` nem `/\`) e apagado depois de usado.
 
 O catálogo exige `difficulty` na API (documento 05, seção 7.1): por isso o filtro de nível é um controle em segmentos com **um nível sempre selecionado** (padrão: fácil), nunca "todos".
 
@@ -101,14 +124,14 @@ Ao recarregar a página   a memória some → o app chama /api/auth/refresh de n
 | # | Regra | Por quê |
 |---|---|---|
 | S-01 | O access token fica **só em uma variável em memória**. Nunca em `localStorage`, `sessionStorage`, cookie legível, URL ou log | Script malicioso (XSS) não consegue ler o que não está no armazenamento |
-| S-02 | `/api/me/**` leva `Authorization: Bearer`; `refresh` e `logout` dependem do cookie (o navegador envia sozinho) | Documento 05, seção 18 |
+| S-02 | Só `/api/me/**` leva `Authorization: Bearer`. As rotas públicas (`/api/tickets`, `/api/profiles`) vão **sem** o cabeçalho, mesmo com o usuário logado; `refresh` e `logout` dependem do cookie (o navegador envia sozinho) | Documento 05, seção 18. Numa rota pública a API também valida o token que chegar: um token vencido transformaria o catálogo em 401 |
 | S-03 | Resposta 401 com `code = TOKEN_EXPIRED`: renovar **uma vez** e repetir a requisição **uma vez**. Falhou de novo: sessão expirada. Sem laços | Evita loop infinito |
-| S-04 | **Renovação em fila única (single-flight):** se várias requisições vencem juntas, só **uma** chamada a `/api/auth/refresh` acontece e todas esperam o mesmo resultado | O refresh token é **rotativo**: usar um token já usado derruba **todas** as sessões do usuário (documento 05). Duas chamadas simultâneas seriam tratadas como roubo |
-| S-05 | A fila única vale também **entre abas**, com `navigator.locks` (Web Locks API) | Duas abas usam o mesmo cookie; sem trava, uma delas reutilizaria um token já rotacionado |
+| S-04 | **Renovação em fila única (single-flight):** se várias requisições vencem juntas, só **uma** chamada a `/api/auth/refresh` acontece e todas esperam o mesmo resultado | O refresh token é **rotativo**: usar um token já usado derruba **todas** as sessões do usuário (documento 05). Duas chamadas simultâneas seriam tratadas como roubo. Pelo mesmo motivo, o `refresh` **nunca é repetido automaticamente** depois de erro de rede ou 5xx: se a API já rotacionou o token e a resposta se perdeu, insistir com o cookie antigo derruba as sessões |
+| S-05 | A fila única vale também **entre abas**, com `navigator.locks` (Web Locks API) | Duas abas usam o mesmo cookie; sem trava, uma delas reutilizaria um token já rotacionado. A trava dura até a resposta chegar |
 | S-06 | A restauração ao abrir o app acontece **uma única vez**, controlada por uma promessa guardada fora do React (não em um `useEffect` solto) | O modo estrito do React em desenvolvimento executa efeitos duas vezes, o que dispararia dois `refresh` e derrubaria a sessão |
 | S-07 | `refresh` com 401 `INVALID_REFRESH_TOKEN` **sem sessão anterior** é normal (visitante sem cookie): estado "anônimo", sem erro na tela | Visitante não é erro |
 | S-08 | `refresh` com 401 **depois de estar logado**: limpar a memória e o cache e ir para `/sessao-expirada` | Tela 09 do protótipo |
-| S-09 | Logout: `POST /api/auth/logout`, limpar token e **todo o cache do TanStack Query**, ir para a home | O cache guarda dados privados |
+| S-09 | Logout: `POST /api/auth/logout`, limpar token e **todo o cache do TanStack Query**, ir para a home. O `logout` usa a mesma trava da S-05 | O cache guarda dados privados. Um `refresh` em andamento durante o logout poderia gravar um cookie novo e manter a sessão viva. As outras abas são avisadas por `BroadcastChannel`, sem token na mensagem: quem recebe só limpa o estado local e o cache e vai para a home, sem chamar `/api/auth/logout` de novo. Se a API não confirmar o logout, a sessão **continua** e a tela avisa: fingir que saiu deixaria o cookie válido |
 | S-10 | Exclusão de conta: `DELETE /api/me` com `confirmUsername`; ao receber 204, chamar `POST /api/auth/logout` (o documento 05, seção 11, manda o front fazer isso) e ir para a home com um aviso | O cookie não é limpo pela rota de exclusão |
 | S-11 | Nada de dado sensível em `VITE_*`: **toda** variável `VITE_*` vai para o código público. O front não tem segredo nenhum (nem o client id do GitHub: quem fala com o GitHub é a API) | |
 
@@ -130,7 +153,80 @@ Um único módulo (`shared/api`) com: base `/api`, `Content-Type` JSON, anexo do
 | 14 Como funciona | nenhuma |
 | 15 Excluir conta | `GET /api/me`, `DELETE /api/me`, `POST /api/auth/logout` |
 
-Os **formatos exatos** de cada resposta (campos) são lidos no código do back-end (DTOs `...Response`) no item 13.01 e registrados em `frontend/src/features/*/types.ts`. Nenhum campo é inventado.
+### 6.1 Formatos das respostas
+
+Lidos dos DTOs `...Response` do back-end. Nenhum campo é inventado; os tipos vão para `features/*/types.ts` (os comuns, para `shared/api`). Datas chegam como texto ISO 8601 em UTC.
+
+```ts
+type Difficulty   = 'EASY' | 'MEDIUM' | 'HARD';
+type TicketType   = 'FEATURE' | 'BUG';
+type TicketStatus = 'IN_PROGRESS' | 'COMPLETED';
+type CiStatus     = 'PASSING' | 'FAILING' | 'UNAVAILABLE';
+
+// POST /api/auth/refresh
+type RefreshResponse = { accessToken: string; expiresIn: number };   // segundos
+
+// GET /api/me
+type UserResponse = { githubId: number; username: string; avatarUrl: string | null; name: string | null };
+
+// item de GET /api/tickets e GET /api/me/tickets/available
+type TicketSummaryResponse = {
+  id: number; title: string; shortDescription: string;
+  type: TicketType; difficulty: Difficulty; tags: string[];
+};
+
+// GET /api/tickets/{id}
+type TicketDetailResponse = TicketSummaryResponse & { templateRepositoryUrl: string };
+
+type PageResponse<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number };
+
+// GET /api/me/tickets (lista sem paginação) e as quatro ações (start, complete, solution, ci/refresh)
+type UserTicketResponse = {
+  ticketId: number; title: string; shortDescription: string;
+  type: TicketType; difficulty: Difficulty; tags: string[];
+  status: TicketStatus; startedAt: string;
+  completedAt: string | null; solutionUrl: string | null;   // nulos enquanto IN_PROGRESS
+  ciStatus: CiStatus | null; ciCheckedAt: string | null;    // idem
+};
+
+// GET /api/profiles/{username}
+type ProfileResponse = {
+  username: string; name: string | null; avatarUrl: string | null;
+  stats: {
+    totalCompleted: number;
+    byDifficulty: Record<Difficulty, number>;   // sempre com as três chaves
+    byType: Record<TicketType, number>;         // sempre com as duas chaves
+    tags: string[];                             // em ordem alfabética
+  };
+  history: {                                    // concluídos, do mais recente ao mais antigo
+    ticketId: number; title: string; difficulty: Difficulty; type: TicketType; tags: string[];
+    startedAt: string; completedAt: string; durationSeconds: number;
+    solutionUrl: string; ciStatus: CiStatus;
+  }[];
+};
+
+// corpo de todo erro da API
+type ApiErrorBody = { timestamp: string; status: number; code: string; message: string; path: string };
+```
+
+Corpos enviados: `{ solutionUrl }` (`complete` e `solution`; obrigatório, até 300 caracteres) e `{ confirmUsername }` (`DELETE /api/me`; a API ignora maiúsculas e espaços nas pontas).
+
+Detalhes que mudam o comportamento das telas:
+
+- `GET /api/me/tickets?status=IN_PROGRESS` vem do início mais recente ao mais antigo; `status=COMPLETED`, da conclusão mais recente à mais antiga.
+- Na paginação, `page` começa em 0 e `size` vai de 1 a 50. `difficulty`, `type` ou `page` inválidos na URL dão 400: o front normaliza o que ler da URL antes de chamar.
+- A espera do selo de CI conta a partir de `ciCheckedAt`: a tela pode desativar o botão até `ciCheckedAt` + 1 minuto, sem esperar o 429.
+- `name` e `avatarUrl` podem ser nulos: a tela mostra o `username` e as iniciais.
+- `GET /api/tickets/{id}` só devolve chamados **ativos**. Um chamado desativado que o usuário já iniciou dá 404 ali, mas continua em `GET /api/me/tickets` e ainda pode ser entregue. Nesse caso o detalhe é montado com o registro do usuário, **sem** o link do modelo (`UserTicketResponse` não tem `templateRepositoryUrl`).
+
+### 6.2 Dados do protótipo que a API não tem
+
+| Dado na imagem | Telas | O que a API oferece |
+|---|---|---|
+| Nome da empresa fictícia ("Mercadinho Rápido") | 02 a 07 (e "empresa em texto de apoio" no documento 07, seção 5) | Nada: o chamado não tem esse campo |
+| "membro desde nov/2026" | 07 Perfil público | Nada: `User.createdAt` existe no banco, mas não está em `ProfileResponse` |
+
+Decisão do Breno: os dois ficam **fora do MVP**. As telas são construídas sem eles.
 
 ### Mensagens por código de erro
 
@@ -145,11 +241,12 @@ Tom do documento 07: dizer o que houve e o que fazer.
 | `CI_REFRESH_TOO_SOON` | Atualizar selo | Espere um minuto para atualizar de novo | Botão desativado por um minuto |
 | `TICKET_ALREADY_STARTED`, `TICKET_NOT_IN_PROGRESS`, `TICKET_NOT_COMPLETED` | Ações do detalhe | O estado deste chamado mudou. Atualizamos a tela | Recarrega os dados do chamado |
 | `TICKET_CONCURRENT_UPDATE` | Editar link, atualizar selo | Houve duas alterações ao mesmo tempo. Tente de novo | Recarrega |
-| `TICKET_NOT_FOUND` | Detalhe | Chamado não encontrado | Tela 404 |
+| `TICKET_NOT_FOUND` | Detalhe e ações | Chamado não encontrado | Tela 404 (nas ações: recarrega os dados do chamado) |
 | `USER_NOT_FOUND` | Perfil | Perfil não encontrado | Tela 404 |
 | `ACCOUNT_DELETION_NOT_CONFIRMED` | Excluir conta | O nome digitado não confere com o da conta | Mantém o campo |
+| `VALIDATION_ERROR` | Entregar e editar o link | Confira o link e tente de novo | Mantém o campo |
 | `TOKEN_EXPIRED`, `INVALID_TOKEN`, `INVALID_REFRESH_TOKEN` | Qualquer | Tratados pela sessão (seção 5), sem mensagem solta | |
-| Erro de rede ou 5xx | Qualquer | Não conseguimos falar com o servidor. Tente de novo | Botão de tentar de novo |
+| `INTERNAL_ERROR`, código desconhecido, erro de rede ou 5xx (inclusive resposta que não é JSON, como o 502 do repasse com o back-end dormindo) | Qualquer | Não conseguimos falar com o servidor. Tente de novo | Botão de tentar de novo |
 
 A decisão é pelo `code`, nunca pelo texto de `message`, que pode mudar (documento 05).
 
@@ -171,8 +268,11 @@ O documento 07 vira o **tema do Tailwind** (e só ele). Cor, fonte, raio e espa�
 | `orange-dark` | `#D9580A` | Texto de destaque sobre creme |
 | `yellow-soft` | `#FFE6A3` | Formas de apoio |
 | níveis e CI | tabela da seção 3 do documento 07 | `LevelChip` e `CiBadge` |
+| cores de apoio | tabela "Cores de apoio" do documento 07 | Texto de apoio, tags, etapas, ação destrutiva |
 | Fontes | Plus Jakarta Sans (texto), JetBrains Mono (tags, tipo, CI) | |
 | Raios | 20 px cartões, 12 px botões e campos, pílula nos chips | |
+
+Em janelas a partir de 1024 px, a fonte base sobe para 125% e o layout inteiro cresce junto (documento 07, seção 6).
 
 Sem sombras. Contraste: laranja `#FF7A1A` nunca como cor de texto sobre creme. Os componentes de `shared/ui` seguem a tabela de componentes do documento 07 (seção 5).
 
@@ -180,14 +280,14 @@ Sem sombras. Contraste: laranja `#FF7A1A` nunca como cor de texto sobre creme. O
 
 ## 9. Desenvolvimento e produção
 
-**Desenvolvimento.** O Vite serve o front em `localhost:5173` e faz **proxy** de `/api`, `/oauth2` e `/login` para `localhost:8080`. Para o navegador é um site só, então não há CORS e o cookie funciona. O OAuth App de desenvolvimento mantém o callback `http://localhost:8080/login/oauth2/code/github`, e a API redireciona para `app.frontend.redirect-url` (`http://localhost:5173/auth/callback`). Há também o modo `dev:mock`, que usa a API simulada (MSW) para ver todos os estados das telas sem back-end.
+**Desenvolvimento.** O Vite serve o front em `localhost:5173` e faz **proxy** de `/api`, `/oauth2` e `/login` para `localhost:8080`, com `changeOrigin: true`: sem isso, a API montaria o `redirect_uri` do OAuth com a porta 5173, diferente da cadastrada no GitHub. Para o navegador é um site só, então não há CORS e o cookie funciona. O OAuth App de desenvolvimento mantém o callback `http://localhost:8080/login/oauth2/code/github`, e a API redireciona para `app.frontend.redirect-url` (`http://localhost:5173/auth/callback`). Há também o modo `dev:mock`, que usa a API simulada (MSW) para ver todos os estados das telas sem back-end.
 
 **Produção.** O front vai para a Vercel, com `frontend/` como diretório raiz. O `vercel.json` faz três coisas: repassa `/api/*`, `/oauth2/*` e `/login/*` para o back-end no Railway (*rewrite*, o navegador continua falando só com o domínio da Vercel), devolve `index.html` para as rotas do React, e define cabeçalhos de segurança (incluindo uma política de conteúdo restritiva). Como o front e a API ficam no mesmo site, o CORS continua **desligado** (decisão da Fase 10).
 
 Ajustes no back-end/variáveis para a produção (manuais, item 13.16):
 - OAuth App de produção: callback `https://<domínio-da-vercel>/login/oauth2/code/github`.
 - `FRONTEND_REDIRECT_URL = https://<domínio-da-vercel>/auth/callback`.
-- A URL de retorno do OAuth que o Spring monta depende do host da requisição. Se o repasse da Vercel não preservar o host original, o login falha com `redirect_uri` incorreto. Por isso o Claude Code deve permitir fixar essa URL por configuração (variável de ambiente), em vez de depender dos cabeçalhos.
+- A URL de retorno do OAuth que o Spring monta depende do host da requisição. Se o repasse da Vercel não preservar o host original, o login falha com `redirect_uri` incorreto. Por isso essa URL deve poder ser fixada por variável de ambiente, em vez de depender dos cabeçalhos. O Spring Boot já aceita `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_REDIRECTURI`; o item 13.15 confirma com um teste se basta, antes de mexer no código.
 
 ## 10. Testes
 
@@ -219,12 +319,13 @@ Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes
 
 ## 12. Em aberto
 
-- Versões exatas dos pacotes (item 13.02).
 - Endereço estável do back-end no Railway para o *rewrite* da Vercel (domínio próprio ou a URL gerada).
-- Fora do MVP (item 12.06): filtro por tag no catálogo e modo escuro.
+- Fora do MVP (item 12.06): filtro por tag no catálogo, modo escuro, nome da empresa fictícia e "membro desde" (seção 6.2).
 
 ## Histórico
 
 | Data | Mudança |
 |---|---|
 | 2026-12-29 | Versão inicial |
+| 2026-12-29 | Revisão contra o back-end (item 13.01): formatos das respostas, dados que faltam na API e ajustes nas regras de sessão |
+| 2026-12-30 | Versões dos pacotes registradas (item 13.02) |

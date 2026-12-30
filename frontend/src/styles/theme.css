@@ -1,0 +1,59 @@
+/*
+ * docs/07-design-padrao.md as code. The `initial` lines remove Tailwind's default
+ * palette, fonts, sizes, radii and shadows, so only these tokens exist.
+ */
+@theme {
+  --color-*: initial;
+  --color-cream: #f6efe3;
+  --color-paper: #fffaf2;
+  --color-paper-muted: #fcf7ee;
+  --color-sand: #efe6d5;
+  --color-beige: #d9cfbd;
+  --color-dash: #cdbfa6;
+  --color-line-strong: #b9ad97;
+  --color-navy: #1b1a2e;
+  --color-muted: #5c5963;
+  --color-orange: #ff7a1a;
+  --color-orange-dark: #d9580a;
+  --color-yellow-soft: #ffe6a3;
+  --color-success: #2fa36b;
+  --color-success-soft: #60b689;
+  --color-danger: #b42318;
+  --color-white: #ffffff;
+  --color-warning: #fff4d6;
+  --color-warning-line: #e0b84a;
+  --color-error: #a32d2d;
+  --color-error-line: #e24b4a;
+
+  /* Difficulty levels and CI badges */
+  --color-easy: #c8ecd9;
+  --color-on-easy: #14532d;
+  --color-medium: #ffe6a3;
+  --color-on-medium: #5c3d00;
+  --color-hard: #f7c1c1;
+  --color-on-hard: #7f1d1d;
+  --color-ci-unavailable: #e4ddcf;
+  --color-on-ci-unavailable: #4a4535;
+
+  --font-*: initial;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --text-*: initial;
+  --text-tag: 0.6875rem;
+  --text-support: 0.75rem;
+  --text-body: 0.875rem;
+  --text-section: 1.125rem;
+  --text-heading: 1.5rem;
+  --text-title: 2rem;
+
+  --radius-*: initial;
+  --radius-card: 1.25rem;
+  --radius-control: 0.75rem;
+  --radius-tag: 0.375rem;
+
+  /* Up to this width the page fills the window, with the margins of the prototype */
+  --container-page: 70rem;
+
+  --shadow-*: initial;
+}

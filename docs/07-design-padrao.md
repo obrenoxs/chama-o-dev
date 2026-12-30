@@ -29,6 +29,25 @@ Página creme com um grande círculo azul-marinho no canto superior direito e um
 
 O laranja `#FF7A1A` não deve ser usado como cor de texto sobre creme (contraste baixo); use o laranja escuro. Texto sobre laranja é sempre azul-marinho.
 
+### Cores de apoio
+
+Lidas das imagens de `docs/telas/`.
+
+| Papel | Hex |
+| --- | --- |
+| Texto de apoio | `#5C5963` |
+| Fundo de tags e do filtro em segmentos | `#EFE6D5` |
+| Cartão apagado (etapa que não é a atual) | `#FCF7EE` |
+| Linha tracejada do ticket | `#CDBFA6` |
+| Borda do botão secundário e etapa pendente | `#B9AD97` |
+| Etapa concluída e borda do cartão entregue | `#2FA36B` |
+| Marcador de etapa já passada | `#60B689` |
+| Ação destrutiva (excluir conta), com texto branco `#FFFFFF` | `#B42318` |
+| Aviso (GitHub indisponível): fundo e borda, com o texto do nível médio | `#FFF4D6` e `#E0B84A` |
+| Erro de campo: texto e borda | `#A32D2D` e `#E24B4A` |
+
+O laranja escuro `#D9580A` sobre creme só passa no contraste para texto grande: use-o em títulos, nunca em texto corrido.
+
 ### Níveis e estados
 
 | Item | Fundo | Texto |
@@ -70,6 +89,14 @@ Regra de ênfase: no máximo um botão laranja por tela.
 
 Base de 4 px (múltiplos de 8 na maior parte). Cantos: 20 px em cartões, 12 px em botões e campos, pílula em chips. Sem sombras; o destaque vem da cor e da borda.
 
+### Telas grandes
+
+Os tamanhos deste documento são os do quadro do protótipo, com 680 px de largura. A partir de **1024 px** de janela, texto e componentes são ampliados em **25%** (texto de 17,5 px, tags de 13,75 px). Abaixo disso, valem os tamanhos deste documento. No código, é a fonte base (`html`) que muda, por isso todo tamanho é escrito em `rem`.
+
+A página **ocupa a largura da janela**, com o logo à esquerda, o menu à direita e margens pequenas, como no protótipo, até **1400 px**; acima disso fica centralizada. Os círculos de fundo seguem as proporções do quadro (o azul-marinho a partir de 1280 px, onde o menu cabe inteiro sobre ele, com texto creme; o amarelo a partir de 768 px).
+
+Com o usuário logado, o cabeçalho mostra o menu e o avatar, que leva à conta. O botão **Sair** fica na página da conta (tela 15).
+
 ## 7. Tom do texto
 
 Sentenças curtas, verbo primeiro nos botões, sem pontuação final em rótulos. Exemplos: "Entrar com GitHub", "Ver o catálogo", "Iniciar chamado", "Entregar solução". Mensagens de erro dizem o que houve e o que fazer.
@@ -101,3 +128,6 @@ Mensagens de erro do detalhe: link inválido, repositório privado ou inexistent
 | 2026-12-10 | Home aprovada (círculo azul-marinho, cartão de entrada); paleta, tipografia e componentes definidos |
 | 2026-12-10 | Catálogo (grade de tickets) e detalhe do chamado (três estados) aprovados |
 | 2026-12-10 | Meus chamados e perfil público aprovados |
+| 2026-12-30 | Cores de apoio registradas a partir das telas (item 13.03) |
+| 2026-12-30 | Ampliação de 25% em telas a partir de 1024 px |
+| 2026-12-30 | Página na largura da janela, círculos de fundo e avatar no cabeçalho |

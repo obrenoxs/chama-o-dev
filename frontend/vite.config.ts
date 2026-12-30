@@ -1,0 +1,20 @@
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { msw } from 'msw/vite'
+import { defineConfig } from 'vitest/config'
+
+// changeOrigin makes the API build the OAuth redirect_uri with its own port (docs/08, section 9)
+const api = { target: 'http://localhost:8080', changeOrigin: true }
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), mode === 'mock' && msw({ mode: 'worker-only' })],
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: { '/api': api, '/oauth2': api, '/login': api },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+  },
+}))

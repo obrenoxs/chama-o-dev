@@ -5,6 +5,8 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -15,7 +17,8 @@ public class GitHubLoginUser implements OAuth2User {
 
     public GitHubLoginUser(User user, Map<String, Object> attributes) {
         this.user = user;
-        this.attributes = Map.copyOf(attributes);
+        // GitHub sends absent fields (email, company...) as null, which Map.copyOf refuses
+        this.attributes = Collections.unmodifiableMap(new HashMap<>(attributes));
     }
 
     public User getUser() {
