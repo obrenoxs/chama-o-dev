@@ -17,7 +17,7 @@ Plataforma para quem está começando e quer **praticar o dia a dia real de dese
 
 Você entende um código que não escreveu, lê a documentação, corrige um bug ou implementa uma feature sem quebrar o que já existe, e entrega o link da sua solução. Cada chamado concluído aparece no seu perfil público.
 
-> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); falta publicar, construir o front-end e cadastrar os chamados. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
+> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); o **front-end está em construção** (a base, o login e as telas de erro prontos; faltam as demais telas). Falta publicar e cadastrar os chamados. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
 
 ## Sumário
 
@@ -126,6 +126,7 @@ O protótipo das telas está em [`docs/telas/`](docs/telas/), seguindo o [design
 | Integração | API REST do GitHub, via `RestClient` |
 | Testes | JUnit, MockMvc, Testcontainers, ArchUnit (Mockito nos testes de service) e JaCoCo (cobertura) |
 | Build e CI | Maven (wrapper `./mvnw`), GitHub Actions e imagem Docker em vários estágios |
+| Front-end | React, TypeScript, Vite, React Router, TanStack Query e Tailwind CSS; testes com Vitest, Testing Library e MSW; Playwright para capturas de tela |
 | Hospedagem | Front-end na Vercel e backend no Railway |
 
 Os chamados em si são repositórios separados, em Java 25 com Spring Boot e H2, seguindo o [Padrão de Chamado](docs/02-padrao-de-chamado.md).
@@ -261,6 +262,19 @@ docker compose up -d      # PostgreSQL em localhost:5432
 ./mvnw spring-boot:run    # API em http://localhost:8080 (perfil dev)
 ```
 
+### Front-end
+
+Pré-requisito: **Node.js** na versão de [`frontend/.nvmrc`](frontend/.nvmrc).
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run dev        # http://localhost:5173, usando a API em localhost:8080
+npm --prefix frontend run dev:mock   # o mesmo, com a API simulada (sem back-end)
+npm --prefix frontend run verify     # lint, tipos, testes e build
+```
+
+Em `dev`, a página http://localhost:5173/dev/ui mostra os componentes de interface. A captura de telas (`npm --prefix frontend run screenshot`) precisa antes do navegador do Playwright: `npx playwright install chromium`, dentro de `frontend/`.
+
 ### Tudo no Docker (imagem da aplicação + banco)
 
 ```bash
@@ -331,10 +345,11 @@ Se a porta 5432 já estiver ocupada, troque o mapeamento em `docker-compose.yml`
 
 ```
 chama-o-dev/
-├── .github/workflows/   CI: build e testes a cada push e pull request
+├── .github/workflows/   CI do back-end e do front-end a cada push e pull request na main
 ├── docs/                documentação, telas e identidade visual
 ├── src/main/java/...    código, organizado por módulo e camadas
 ├── src/test/java/...    testes
+├── frontend/            front-end em React (documento 08)
 ├── Dockerfile           imagem da aplicação (vários estágios, usuário não root)
 ├── docker-compose.yml   PostgreSQL (padrão) e aplicação completa (profile `full`)
 └── .env.example         modelo das variáveis (sem valores)
