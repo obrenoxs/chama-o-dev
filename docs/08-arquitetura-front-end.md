@@ -76,7 +76,7 @@ Regras de dependência (como no back-end): uma funcionalidade **não importa** d
 | `/sessao-expirada` | Sessão expirada | Público |
 | `*` | 404 | Público |
 
-Rota protegida sem sessão: leva ao login e **volta** para onde o usuário estava (só o caminho, nunca dado sensível).
+Rota protegida sem sessão: leva ao login e **volta** para onde o usuário estava. Como a ida ao GitHub recarrega a página, **só o caminho de origem** é guardado no `sessionStorage` (nunca token nem outro dado), aceito apenas se for interno (começa com `/`, mas não com `//` nem `/\`) e apagado depois de usado.
 
 O catálogo exige `difficulty` na API (documento 05, seção 7.1): por isso o filtro de nível é um controle em segmentos com **um nível sempre selecionado** (padrão: fácil), nunca "todos".
 
@@ -108,7 +108,7 @@ Ao recarregar a página   a memória some → o app chama /api/auth/refresh de n
 | S-06 | A restauração ao abrir o app acontece **uma única vez**, controlada por uma promessa guardada fora do React (não em um `useEffect` solto) | O modo estrito do React em desenvolvimento executa efeitos duas vezes, o que dispararia dois `refresh` e derrubaria a sessão |
 | S-07 | `refresh` com 401 `INVALID_REFRESH_TOKEN` **sem sessão anterior** é normal (visitante sem cookie): estado "anônimo", sem erro na tela | Visitante não é erro |
 | S-08 | `refresh` com 401 **depois de estar logado**: limpar a memória e o cache e ir para `/sessao-expirada` | Tela 09 do protótipo |
-| S-09 | Logout: `POST /api/auth/logout`, limpar token e **todo o cache do TanStack Query**, ir para a home. O `logout` usa a mesma trava da S-05 | O cache guarda dados privados. Um `refresh` em andamento durante o logout poderia gravar um cookie novo e manter a sessão viva |
+| S-09 | Logout: `POST /api/auth/logout`, limpar token e **todo o cache do TanStack Query**, ir para a home. O `logout` usa a mesma trava da S-05 | O cache guarda dados privados. Um `refresh` em andamento durante o logout poderia gravar um cookie novo e manter a sessão viva. As outras abas são avisadas por `BroadcastChannel`, sem token na mensagem: quem recebe só limpa o estado local e o cache e vai para a home, sem chamar `/api/auth/logout` de novo |
 | S-10 | Exclusão de conta: `DELETE /api/me` com `confirmUsername`; ao receber 204, chamar `POST /api/auth/logout` (o documento 05, seção 11, manda o front fazer isso) e ir para a home com um aviso | O cookie não é limpo pela rota de exclusão |
 | S-11 | Nada de dado sensível em `VITE_*`: **toda** variável `VITE_*` vai para o código público. O front não tem segredo nenhum (nem o client id do GitHub: quem fala com o GitHub é a API) | |
 
@@ -203,7 +203,7 @@ Detalhes que mudam o comportamento das telas:
 | Nome da empresa fictícia ("Mercadinho Rápido") | 02 a 07 (e "empresa em texto de apoio" no documento 07, seção 5) | Nada: o chamado não tem esse campo |
 | "membro desde nov/2026" | 07 Perfil público | Nada: `User.createdAt` existe no banco, mas não está em `ProfileResponse` |
 
-Até o Breno decidir (mudar o back-end ou tirar da tela), o front **não mostra** esses dados.
+Decisão do Breno: os dois ficam **fora do MVP**. As telas são construídas sem eles.
 
 ### Mensagens por código de erro
 
@@ -295,9 +295,8 @@ Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes
 
 - Versões exatas dos pacotes (item 13.02).
 - Endereço estável do back-end no Railway para o *rewrite* da Vercel (domínio próprio ou a URL gerada).
-- Empresa fictícia e "membro desde": mudar o back-end ou tirar das telas (seção 6.2).
 - Cores das telas que não estão na tabela da seção 8 (vermelho da exclusão de conta, verde das etapas, texto de apoio, fundo das tags): registrar no documento 07 no item 13.03.
-- Fora do MVP (item 12.06): filtro por tag no catálogo e modo escuro.
+- Fora do MVP (item 12.06): filtro por tag no catálogo, modo escuro, nome da empresa fictícia e "membro desde" (seção 6.2).
 
 ## Histórico
 
