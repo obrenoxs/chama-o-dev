@@ -4,7 +4,10 @@ import { AuthCallbackPage } from '../features/auth/components/AuthCallbackPage.t
 import { LogoutButton } from '../features/auth/components/LogoutButton.tsx'
 import { ProtectedRoute } from '../features/auth/components/ProtectedRoute.tsx'
 import { SessionExpiredPage } from '../features/auth/components/SessionExpiredPage.tsx'
+import { HomePage } from '../features/home/components/HomePage.tsx'
+import { HowItWorksPage } from '../features/home/components/HowItWorksPage.tsx'
 import { AppLayout } from './AppLayout.tsx'
+import { EntryCard } from './EntryCard.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
 import { ProvisionalPage } from './ProvisionalPage.tsx'
 
@@ -17,7 +20,8 @@ export function App() {
       <Routes>
         {UiShowcase && <Route path="/dev/ui" element={<UiShowcase />} />}
         <Route element={<AppLayout />}>
-          <Route path="/" element={<ProvisionalPage title="Chama o Dev" />} />
+          <Route path="/" element={<HomePage entry={<EntryCard />} />} />
+          <Route path="/como-funciona" element={<HowItWorksPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/sessao-expirada" element={<SessionExpiredPage />} />
           <Route

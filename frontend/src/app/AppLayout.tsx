@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { LoginButton } from '../features/auth/components/LoginButton.tsx'
 import { useSession } from '../features/auth/hooks/useSession.ts'
 import { Avatar } from '../shared/ui/Avatar.tsx'
@@ -7,10 +7,15 @@ import { PageLayout } from '../shared/layout/PageLayout.tsx'
 
 export function AppLayout() {
   const { status, user } = useSession()
-  const links = [{ to: '/chamados', label: 'Catálogo' }]
-  if (status === 'authenticated') {
-    links.push({ to: '/meus-chamados', label: 'Meus chamados' })
-  }
+  const { pathname } = useLocation()
+  const links = [
+    { to: '/chamados', label: 'Catálogo' },
+    status === 'authenticated'
+      ? { to: '/meus-chamados', label: 'Meus chamados' }
+      : { to: '/como-funciona', label: 'Como funciona' },
+  ]
+  // Screens 01 and 14 have no login in the header: the page itself leads the way
+  const hasOwnEntry = pathname === '/' || pathname === '/como-funciona'
 
   const actions =
     status === 'authenticated' ? (
@@ -18,7 +23,7 @@ export function AppLayout() {
       <Link to="/conta" aria-label={`Minha conta (${user.username})`} className="rounded-full">
         <Avatar name={user.name ?? user.username} />
       </Link>
-    ) : status === 'restoring' ? null : (
+    ) : status === 'restoring' || hasOwnEntry ? null : (
       <LoginButton variant="text" />
     )
 

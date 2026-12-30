@@ -81,7 +81,7 @@ describe('login callback', () => {
 
       renderApp('/auth/callback')
 
-      expect(await heading('Chama o Dev')).toBeInTheDocument()
+      expect(await heading('Tem um chamado aberto. Chama o Dev.')).toBeInTheDocument()
       expect(address()).toHaveTextContent(/^\/$/)
       expect(sessionStorage).toHaveLength(0)
     },
@@ -125,7 +125,7 @@ describe('end of session', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
 
-    expect(await heading('Chama o Dev')).toBeInTheDocument()
+    expect(await heading('Tem um chamado aberto. Chama o Dev.')).toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/$/)
   })
 
