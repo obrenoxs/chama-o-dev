@@ -12,6 +12,7 @@ import { CatalogRoute } from './CatalogRoute.tsx'
 import { EntryCard } from './EntryCard.tsx'
 import { MyTicketsRoute } from './MyTicketsRoute.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
+import { TicketDetailRoute } from './TicketDetailRoute.tsx'
 import { ProvisionalPage } from './ProvisionalPage.tsx'
 
 // The constant condition keeps the showcase out of the production build
@@ -26,6 +27,7 @@ export function App() {
           <Route path="/" element={<HomePage entry={<EntryCard />} />} />
           <Route path="/como-funciona" element={<HowItWorksPage />} />
           <Route path="/chamados" element={<CatalogRoute />} />
+          <Route path="/chamados/:id" element={<TicketDetailRoute />} />
           <Route path="/perfil/:username" element={<ProfilePage notFound={<NotFoundPage />} />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/sessao-expirada" element={<SessionExpiredPage />} />

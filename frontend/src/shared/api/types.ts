@@ -28,3 +28,5 @@ export type UserTicketResponse = {
   ciStatus: CiStatus | null
   ciCheckedAt: string | null
 }
+
+export type TicketDetailResponse = TicketSummaryResponse & { templateRepositoryUrl: string }
