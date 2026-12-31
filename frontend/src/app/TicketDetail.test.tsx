@@ -136,6 +136,16 @@ describe('ticket actions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('O GitHub não respondeu')
   })
 
+  it('does not blame the connection when the server fails', async () => {
+    member(started)
+    server.use(http.post('/api/me/tickets/1/complete', () => apiError(500, 'INTERNAL_ERROR')))
+    renderApp('/chamados/1')
+
+    await deliver('https://github.com/anasouza/solucao')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('O servidor encontrou um erro')
+  })
+
   it('refreshes the screen when the ticket was already delivered elsewhere', async () => {
     const state = member(started)
     server.use(
