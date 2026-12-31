@@ -30,7 +30,7 @@ describe('protected route', () => {
     renderApp('/meus-chamados?status=COMPLETED')
 
     expect(await heading('Entre para continuar')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Meus chamados' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Comece seu primeiro chamado' })).not.toBeInTheDocument()
     expect(loginLink()).toHaveAttribute('href', '/oauth2/authorization/github')
 
     await clickLogin()
@@ -44,7 +44,7 @@ describe('protected route', () => {
     loggedIn()
     renderApp('/meus-chamados')
 
-    expect(await heading('Meus chamados')).toBeInTheDocument()
+    expect(await heading('Comece seu primeiro chamado')).toBeInTheDocument()
   })
 
   it('offers a retry when the API cannot be reached', async () => {
@@ -66,7 +66,7 @@ describe('login callback', () => {
 
     renderApp('/auth/callback')
 
-    expect(await heading('Meus chamados')).toBeInTheDocument()
+    expect(await heading('Comece seu primeiro chamado')).toBeInTheDocument()
     expect(address()).toHaveTextContent('/meus-chamados')
     expect(sessionStorage).toHaveLength(0)
   })
@@ -81,7 +81,7 @@ describe('login callback', () => {
 
       renderApp('/auth/callback')
 
-      expect(await heading('Chama o Dev')).toBeInTheDocument()
+      expect(await heading('Tem um chamado aberto. Chama o Dev.')).toBeInTheDocument()
       expect(address()).toHaveTextContent(/^\/$/)
       expect(sessionStorage).toHaveLength(0)
     },
@@ -125,7 +125,7 @@ describe('end of session', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
 
-    expect(await heading('Chama o Dev')).toBeInTheDocument()
+    expect(await heading('Tem um chamado aberto. Chama o Dev.')).toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/$/)
   })
 

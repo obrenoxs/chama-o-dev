@@ -8,8 +8,8 @@ const LOGIN_URL = '/oauth2/authorization/github'
 type LoginButtonProps = {
   // Defaults to the current page
   returnTo?: string
-  // text: the "Entrar" link of the header
-  variant?: 'button' | 'text'
+  // text and highlight: the "Entrar" of the header
+  variant?: 'button' | 'text' | 'highlight'
 }
 
 // A real link: login is a page navigation, never a fetch
@@ -19,7 +19,9 @@ export function LoginButton({ returnTo, variant = 'button' }: LoginButtonProps) 
   return (
     <a
       href={LOGIN_URL}
-      className={variant === 'button' ? buttonClass('primary') : undefined}
+      className={
+        variant === 'text' ? undefined : buttonClass(variant === 'highlight' ? 'highlight' : 'primary')
+      }
       onClick={() => {
         saveReturnPath(returnTo ?? location.pathname + location.search)
       }}

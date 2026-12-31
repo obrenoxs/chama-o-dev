@@ -63,7 +63,7 @@ frontend/
 ├── tooling/                          testes das próprias ferramentas (lint)
 └── src/
     ├── main.tsx
-    ├── app/                          App, rotas, provedores
+    ├── app/                          App, rotas, provedores e os *Route, que passam a sessão às telas
     ├── features/
     │   ├── auth/                     sessão, login, callback, rota protegida
     │   ├── home/
@@ -82,7 +82,9 @@ frontend/
     └── test/                         configuração dos testes, simulações da API (MSW)
 ```
 
-Regras de dependência (como no back-end): uma funcionalidade **não importa** de outra; o que for comum sobe para `shared/`. `shared/` nunca importa de `features/`.
+Regras de dependência (como no back-end): uma funcionalidade **não importa** de outra; o que for comum sobe para `shared/`. `shared/` nunca importa de `features/`. Quando uma tela precisa da sessão (catálogo, detalhe, meus chamados, conta), quem a entrega é um arquivo `*Route` em `app/`, por propriedade.
+
+Imagens externas: só a foto do perfil, de `https://avatars.githubusercontent.com/` (sem *referrer*). A política de conteúdo do deploy precisa permitir esse endereço.
 
 ## 4. Rotas
 
@@ -132,7 +134,7 @@ Ao recarregar a página   a memória some → o app chama /api/auth/refresh de n
 | S-07 | `refresh` com 401 `INVALID_REFRESH_TOKEN` **sem sessão anterior** é normal (visitante sem cookie): estado "anônimo", sem erro na tela | Visitante não é erro |
 | S-08 | `refresh` com 401 **depois de estar logado**: limpar a memória e o cache e ir para `/sessao-expirada` | Tela 09 do protótipo |
 | S-09 | Logout: `POST /api/auth/logout`, limpar token e **todo o cache do TanStack Query**, ir para a home. O `logout` usa a mesma trava da S-05 | O cache guarda dados privados. Um `refresh` em andamento durante o logout poderia gravar um cookie novo e manter a sessão viva. As outras abas são avisadas por `BroadcastChannel`, sem token na mensagem: quem recebe só limpa o estado local e o cache e vai para a home, sem chamar `/api/auth/logout` de novo. Se a API não confirmar o logout, a sessão **continua** e a tela avisa: fingir que saiu deixaria o cookie válido |
-| S-10 | Exclusão de conta: `DELETE /api/me` com `confirmUsername`; ao receber 204, chamar `POST /api/auth/logout` (o documento 05, seção 11, manda o front fazer isso) e ir para a home com um aviso | O cookie não é limpo pela rota de exclusão |
+| S-10 | Exclusão de conta: `DELETE /api/me` com `confirmUsername`; ao receber 204, chamar `POST /api/auth/logout` (o documento 05, seção 11, manda o front fazer isso) e ir para a home com um aviso | O cookie não é limpo pela rota de exclusão. Diferente da S-09, a sessão local termina **mesmo se o logout falhar**: a conta já não existe. O `DELETE` nunca é repetido sozinho |
 | S-11 | Nada de dado sensível em `VITE_*`: **toda** variável `VITE_*` vai para o código público. O front não tem segredo nenhum (nem o client id do GitHub: quem fala com o GitHub é a API) | |
 
 ### 5.3 Cliente HTTP
@@ -143,7 +145,7 @@ Um único módulo (`shared/api`) com: base `/api`, `Content-Type` JSON, anexo do
 
 | Tela (protótipo) | Rotas da API |
 |---|---|
-| 01 Home | nenhuma (só números fixos do projeto) |
+| 01 Home | nenhuma |
 | 02 Catálogo, 11 Sem resultados | `GET /api/tickets` (visitante) ou `GET /api/me/tickets/available` (logado), com `difficulty`, `type`, `page`, `size` |
 | 03, 04, 05 Detalhe (3 estados) | `GET /api/tickets/{id}`; se logado, `GET /api/me/tickets` para saber o estado; `POST /start`, `POST /complete`, `PUT /solution`, `POST /ci/refresh` em `/api/me/tickets/{id}` |
 | 06, 10 Meus chamados | `GET /api/me/tickets?status=IN_PROGRESS` e `?status=COMPLETED` |

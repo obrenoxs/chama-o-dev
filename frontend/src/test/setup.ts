@@ -14,3 +14,10 @@ afterEach(() => {
 afterAll(() => {
   server.close()
 })
+
+// jsdom has no modal dialogs (and some tests run without a DOM)
+if (typeof HTMLDialogElement !== 'undefined') {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+}

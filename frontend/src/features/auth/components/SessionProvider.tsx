@@ -13,7 +13,7 @@ export function SessionProvider({ session, children }: { session: Session; child
         if (event === 'expired') {
           void navigate('/sessao-expirada', { replace: true, state: { from: pathname + search } })
         } else {
-          void navigate('/', { replace: true })
+          void navigate('/', { replace: true, state: { accountDeleted: event === 'account-deleted' } })
         }
       }),
     [session, navigate, pathname, search],

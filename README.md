@@ -17,7 +17,7 @@ Plataforma para quem está começando e quer **praticar o dia a dia real de dese
 
 Você entende um código que não escreveu, lê a documentação, corrige um bug ou implementa uma feature sem quebrar o que já existe, e entrega o link da sua solução. Cada chamado concluído aparece no seu perfil público.
 
-> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); o **front-end está em construção** (a base, o login e as telas de erro prontos; faltam as demais telas). Falta publicar e cadastrar os chamados. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
+> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); as **telas do front-end estão prontas** (faltam o acabamento de acessibilidade e responsividade, os testes fim a fim e o deploy). Os 9 chamados do piloto estão publicados; falta cadastrá-los no ambiente publicado. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
 
 ## Sumário
 
@@ -287,7 +287,7 @@ Essa forma usa o perfil `prod`: sem dados de teste, sem documentação interativ
 
 | Perfil | Quando | O que muda |
 | --- | --- | --- |
-| `dev` (padrão) | Máquina local | Lê o `.env`, carrega dados de teste (`db/dev`), cookie sem `Secure`, documentação interativa ligada |
+| `dev` (padrão) | Máquina local | Lê o `.env`, carrega os 9 chamados do piloto e um inativo de teste (`db/dev`), cookie sem `Secure`, documentação interativa ligada |
 | `prod` | Imagem Docker e hospedagem | Sem dados de teste, cookie `Secure`, documentação desligada, tudo vindo do ambiente, porta por `PORT`, cabeçalhos do proxy (`X-Forwarded-*`) respeitados, pool de banco pequeno |
 | `test` | `./mvnw verify` | Banco descartável (Testcontainers) e valores falsos |
 

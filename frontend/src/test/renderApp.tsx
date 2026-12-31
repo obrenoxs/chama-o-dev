@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { StrictMode } from 'react'
@@ -16,6 +17,8 @@ export function loggedIn() {
       HttpResponse.json({ accessToken: 'secret-token', expiresIn: 900 }),
     ),
     http.get('/api/me', () => HttpResponse.json(testUser)),
+    // No tickets unless the test says otherwise
+    http.get('/api/me/tickets', () => HttpResponse.json([])),
   )
 }
 
@@ -26,15 +29,18 @@ function Address() {
 
 // The whole app, as main.tsx mounts it, on a memory router
 export function renderApp(path: string) {
-  const session = createSession(createQueryClient())
+  const queryClient = createQueryClient()
+  const session = createSession(queryClient)
   const view = render(
     <StrictMode>
-      <MemoryRouter initialEntries={[path]}>
-        <SessionProvider session={session}>
-          <App />
-          <Address />
-        </SessionProvider>
-      </MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[path]}>
+          <SessionProvider session={session}>
+            <App />
+            <Address />
+          </SessionProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
     </StrictMode>,
   )
   return { ...view, session }
