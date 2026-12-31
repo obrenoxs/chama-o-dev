@@ -17,7 +17,7 @@ Plataforma para quem está começando e quer **praticar o dia a dia real de dese
 
 Você entende um código que não escreveu, lê a documentação, corrige um bug ou implementa uma feature sem quebrar o que já existe, e entrega o link da sua solução. Cada chamado concluído aparece no seu perfil público.
 
-> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); as **telas do front-end estão prontas** (faltam o acabamento de acessibilidade e responsividade, os testes fim a fim e o deploy). Os 9 chamados do piloto estão publicados; falta cadastrá-los no ambiente publicado. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
+> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); as **telas do front-end estão prontas** (com testes fim a fim e a configuração da Vercel; falta publicar). Os 9 chamados do piloto estão publicados; falta cadastrá-los no ambiente publicado. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
 
 ## Sumário
 
@@ -320,7 +320,7 @@ Pontos de atenção:
 
 - **App Sleeping:** o serviço dorme sem tráfego; o primeiro acesso depois disso pode levar cerca de 1 minuto (e a primeira resposta pode ser um erro 502).
 - **Sem backup automático:** antes de desligar, `pg_dump` manual (ver RN-40 no [`docs/03`](docs/03-regras-de-negocio.md)).
-- **Mesmo site:** a API em `*.up.railway.app` e o front-end em `*.vercel.app` são sites diferentes, e o cookie do refresh não vai entre eles; o front-end precisará de domínio próprio (subdomínios do mesmo domínio) ou de proxy. Decisão para a fase do front-end.
+- **Mesmo site:** a API em `*.up.railway.app` e o front-end em `*.vercel.app` são sites diferentes, e o cookie do refresh não iria entre eles. Por isso a Vercel repassa `/api`, `/oauth2` e `/login` para a API ([`frontend/vercel.json`](frontend/vercel.json)), e o navegador fala só com um domínio. Variáveis no Railway: `FRONTEND_REDIRECT_URL` e `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_REDIRECTURI`, ambas com o domínio da Vercel ([`docs/08`](docs/08-arquitetura-front-end.md), seção 9).
 - **Zero dados de teste em produção:** o catálogo começa vazio; os chamados entram por `POST /api/admin/tickets`.
 
 ### Testes

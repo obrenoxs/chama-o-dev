@@ -8,6 +8,8 @@ const api = { target: 'http://localhost:8080', changeOrigin: true }
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), mode === 'mock' && msw({ mode: 'worker-only' })],
+  // The content policy of vercel.json does not allow data: URLs, which inlined assets would be
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 5173,
     strictPort: true,
