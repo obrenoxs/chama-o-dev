@@ -657,6 +657,8 @@ Configuração do módulo (`application.yml`):
 | `github.api.read-timeout` | 5 s |
 | `github.api.workflow-file` | `ci.yml` |
 
+**Token colado errado.** Espaços e quebras de linha nas pontas do token são removidos. Caractere inválido no meio impede a aplicação de subir, com o nome da variável na mensagem e sem o valor. Motivo: o cliente HTTP recusa o cabeçalho e escreve o valor inteiro na mensagem da exceção, que ia para o log.
+
 A versão da API é fixada no cabeçalho `X-GitHub-Api-Version: 2022-11-28`. Existe uma versão mais nova (`2026-03-10`), que fica para uma atualização futura, depois de ler a lista de mudanças incompatíveis.
 
 Sem tentativas automáticas (*retry*) no MVP: se falhar, o usuário tenta de novo (RN-24).
@@ -868,6 +870,7 @@ Consequência aceita: a lista só é consultada na renovação do token, então 
 ### 36.4 Perfil `prod`, imagem e Compose completo (A-75)
 
 - **Perfil `prod`** (`SPRING_PROFILES_ACTIVE=prod`, já definido na imagem): Flyway só com `db/migration` (nada de `db/dev`, então nenhum dado de teste), `cookie-secure: true`, documentação da API desligada, `health` sem detalhes. `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` e `FRONTEND_REDIRECT_URL` vêm do ambiente **sem valor padrão**: a aplicação não sobe se faltarem. Não há nível de log definido no perfil.
+- **`DB_URL` sem credencial:** a aplicação não sobe se a URL tiver `@` (`DatabaseUrlGuard`). O driver do PostgreSQL lê `usuario:senha@host` como nome do servidor e imprime a senha no erro de conexão. Usuário e senha vão em `DB_USER` e `DB_PASSWORD`.
 - **Cuidado com `${VAR}` sem valor:** o Spring não falha por placeholder não resolvido, ele grava o texto `${VAR}` na propriedade. Por isso `app.frontend.redirect-url` agora exige uma URL `http(s)` (`@Pattern`), e o `jwt-secret` já exige Base64 de pelo menos 32 bytes. Variável nova e obrigatória precisa de uma validação que rejeite o texto literal.
 - **Imagem** (`Dockerfile`, vários estágios): build com JDK 25 e Maven Wrapper (`package -DskipTests`; os testes rodam no CI), execução com JRE 25, usuário **não root** (`app`, uid 10001), `curl` instalado só para o healthcheck. O `.dockerignore` exclui `.env*`, `.git`, `target`, `.claude`, `.idea`, `http` (arquivos locais com token), `docs` e outros. A imagem não contém `.env` nem segredo; só `SPRING_PROFILES_ACTIVE=prod` no ambiente.
 - **Compose:** `docker compose up -d` continua subindo só o banco. `docker compose --profile full up --build` sobe também o `app` (espera o banco ficar saudável, healthcheck em `/actuator/health`). O `app` monta o próprio `DB_URL` apontando para o serviço `db`, e recebe os demais valores do `.env` por `${VAR}`.
