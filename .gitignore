@@ -20,6 +20,7 @@ HELP.md
 # Claude Code
 .claude/settings.local.json
 .claude/relatorios/
+chamados-piloto/
 
 # Tokens locais do HTTP Client (nunca versionar)
 http/http-client.private.env.json
