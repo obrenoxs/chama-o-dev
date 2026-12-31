@@ -17,6 +17,8 @@ export function loggedIn() {
       HttpResponse.json({ accessToken: 'secret-token', expiresIn: 900 }),
     ),
     http.get('/api/me', () => HttpResponse.json(testUser)),
+    // No tickets unless the test says otherwise
+    http.get('/api/me/tickets', () => HttpResponse.json([])),
   )
 }
 

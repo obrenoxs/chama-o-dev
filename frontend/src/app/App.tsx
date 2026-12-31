@@ -9,6 +9,7 @@ import { HowItWorksPage } from '../features/home/components/HowItWorksPage.tsx'
 import { AppLayout } from './AppLayout.tsx'
 import { CatalogRoute } from './CatalogRoute.tsx'
 import { EntryCard } from './EntryCard.tsx'
+import { MyTicketsRoute } from './MyTicketsRoute.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
 import { ProvisionalPage } from './ProvisionalPage.tsx'
 
@@ -30,7 +31,7 @@ export function App() {
             path="/meus-chamados"
             element={
               <ProtectedRoute>
-                <ProvisionalPage title="Meus chamados" />
+                <MyTicketsRoute />
               </ProtectedRoute>
             }
           />
