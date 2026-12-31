@@ -107,7 +107,7 @@ Conceito praticado em um chamado (ex.: `jpa`, `validacao`, `excecoes`, `testes`)
 | `id` | Long | Identificador interno |
 | `name` | String | Obrigatório, **único**, em minúsculas |
 
-A lista inicial de tags está no documento 02, seção 12.
+A lista de tags está no documento 02, seção 12.
 
 ### 3.4 UserTicket (Usuário-chamado)
 
@@ -192,7 +192,6 @@ Guardar contadores prontos seria mais rápido de ler, mas criaria o risco de fic
 
 ## 9. Em aberto
 
-- Revisão da lista de tags após o piloto (lista inicial no documento 02, seção 12).
 - Retenção de backups do banco (RN-40): o fluxo da exclusão está definido (imediata, definitiva, confirmada pelo username; `docs/05`, seção 35.1), mas por quanto tempo os backups guardam os dados de uma conta já excluída ainda precisa ser decidido junto com a hospedagem.
 - Se `Ticket` é o melhor nome em inglês para "chamado" (alternativas: `Task`, `Issue`).
 
@@ -204,3 +203,4 @@ Guardar contadores prontos seria mais rápido de ler, mas criaria o risco de fic
 | 2026-12-08 | Decisões M-06 e M-07 (exclusão de conta apaga tudo; sem data da primeira conclusão) |
 | 2026-12-08 | Nomes do código em inglês (M-08) e glossário domínio/código |
 | 2026-12-29 | `lastLoginAt` no `User` (usado para desempatar nomes de usuário repetidos, fase 8) e exclusão de conta deixa de ser fluxo em aberto; resta a retenção de backups |
+| 2026-12-30 | Lista de tags revisada após o piloto e mantida (documento 02, seção 12) |

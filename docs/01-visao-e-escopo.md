@@ -94,8 +94,7 @@ Decisão consciente: no MVP a confiança é do usuário. Quem trapaceia só prej
 ## 10. Em aberto
 
 - O que o perfil exibe exatamente. Ideias: concluídos por nível e tipo, histórico com datas e links, tempo entre iniciar e concluir, tags de conceito praticadas, perfil público compartilhável, marcos simples.
-- Lista oficial de tags de conceito (entra no cadastro de cada chamado).
-- Critérios objetivos de nível (definidos após o piloto).
+- Calibrar os critérios de nível com pessoas resolvendo os chamados (os atuais, no documento 02, seção 8, são provisórios).
 
 ## 11. Próximos documentos
 
@@ -114,3 +113,4 @@ Só depois vêm arquitetura (Spring, banco, endpoints) e backlog.
 | 2026-12-08 | Decisões D-12 e D-13 (Java 25, testes de FEATURE escritos pelo usuário) |
 | 2026-12-08 | Decisão D-14 (link de qualquer dono, editável) |
 | 2026-12-09 | Decisão D-15 (front-end entra no MVP) |
+| 2026-12-30 | Após o piloto: lista de tags definida e critérios de nível provisórios (documento 02) |
