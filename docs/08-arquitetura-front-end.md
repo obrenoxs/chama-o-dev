@@ -57,10 +57,12 @@ O front-end mora em `frontend/`, dentro deste repositório. A organização espe
 frontend/
 ├── package.json, package-lock.json   (o lock é versionado)
 ├── vite.config.ts, tsconfig*.json, eslint.config.*
+├── playwright.config.ts, vercel.json
 ├── index.html
 ├── public/                           favicon e logos (de docs/identidade)
 ├── scripts/                          capturas de tela (Playwright)
-├── tooling/                          testes das próprias ferramentas (lint)
+├── tooling/                          testes das ferramentas e da configuração (lint, tema, Vercel)
+├── e2e/                              testes de fumaça no navegador, com a API simulada
 └── src/
     ├── main.tsx
     ├── app/                          App, rotas, provedores e os *Route, que passam a sessão às telas
@@ -298,9 +300,9 @@ Ajustes no back-end/variáveis para a produção (manuais, item 13.16):
 | Componentes | Vitest + Testing Library | Chips, card, campos, estados |
 | Sessão e cliente HTTP | Vitest + MSW | Renovação em fila única, expiração, restauração, logout, e o caminho do erro e do ataque (duas requisições vencendo juntas devem gerar **uma** renovação) |
 | Telas | Vitest + Testing Library + MSW | Cada estado do detalhe, cada mensagem de erro, filtros do catálogo na URL |
-| Fim a fim | Playwright | Capturas para comparar com `docs/telas/` e 1 a 2 testes de fumaça |
+| Fim a fim | Playwright | Capturas para comparar com `docs/telas/` e 2 testes de fumaça (`e2e/`, API respondida no próprio navegador) |
 
-Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes + build, verde antes de cada commit.
+Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes + build + testes de fumaça, verde antes de cada commit. Precisa do Chromium do Playwright (`npx playwright install chromium`, dentro de `frontend/`).
 
 ## 11. Decisões
 
