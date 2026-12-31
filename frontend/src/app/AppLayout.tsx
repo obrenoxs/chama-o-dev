@@ -4,10 +4,12 @@ import { useSession } from '../features/auth/hooks/useSession.ts'
 import { Avatar } from '../shared/ui/Avatar.tsx'
 import { Header } from '../shared/layout/Header.tsx'
 import { PageLayout } from '../shared/layout/PageLayout.tsx'
+import { usePageChange } from './usePageChange.ts'
 
 export function AppLayout() {
   const { status, user } = useSession()
   const { pathname } = useLocation()
+  usePageChange('conteudo')
   const links = [
     { to: '/chamados', label: 'Catálogo' },
     status === 'authenticated'

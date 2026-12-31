@@ -14,7 +14,7 @@ export function Pagination({ page, totalPages, onChange }: PaginationProps) {
   }
 
   return (
-    <nav aria-label="Paginação" className="flex justify-center gap-1.5">
+    <nav aria-label="Paginação" className="flex flex-wrap justify-center gap-1.5">
       <button
         type="button"
         aria-label="Página anterior"
