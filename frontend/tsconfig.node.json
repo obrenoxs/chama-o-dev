@@ -12,8 +12,9 @@
     "noUnusedParameters": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "tooling"]
+  "include": ["vite.config.ts", "playwright.config.ts", "tooling", "e2e"]
 }

@@ -270,10 +270,10 @@ Pré-requisito: **Node.js** na versão de [`frontend/.nvmrc`](frontend/.nvmrc).
 npm --prefix frontend ci
 npm --prefix frontend run dev        # http://localhost:5173, usando a API em localhost:8080
 npm --prefix frontend run dev:mock   # o mesmo, com a API simulada (sem back-end)
-npm --prefix frontend run verify     # lint, tipos, testes e build
+npm --prefix frontend run verify     # lint, tipos, testes, build e os 2 testes de fumaça no navegador
 ```
 
-Em `dev`, a página http://localhost:5173/dev/ui mostra os componentes de interface. A captura de telas (`npm --prefix frontend run screenshot`) precisa antes do navegador do Playwright: `npx playwright install chromium`, dentro de `frontend/`.
+Em `dev`, a página http://localhost:5173/dev/ui mostra os componentes de interface. O `verify` e a captura de telas (`npm --prefix frontend run screenshot`) precisam antes do navegador do Playwright: `npx playwright install chromium`, dentro de `frontend/`.
 
 ### Tudo no Docker (imagem da aplicação + banco)
 

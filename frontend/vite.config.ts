@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { msw } from 'msw/vite'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 // changeOrigin makes the API build the OAuth redirect_uri with its own port (docs/08, section 9)
 const api = { target: 'http://localhost:8080', changeOrigin: true }
@@ -16,5 +16,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Playwright runs those (npm run test:e2e)
+    exclude: [...configDefaults.exclude, 'e2e/**'],
   },
 }))
