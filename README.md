@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Status" src="https://img.shields.io/badge/status-em%20desenvolvimento-FF7A1A?style=flat-square">
+  <img alt="Status" src="https://img.shields.io/badge/status-MVP%20publicado-FF7A1A?style=flat-square">
   <a href="https://github.com/obrenoxs/chama-o-dev/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/obrenoxs/chama-o-dev/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Java" src="https://img.shields.io/badge/Java-25-1B1A2E?style=flat-square&logo=openjdk&logoColor=white">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-backend-6DB33F?style=flat-square&logo=springboot&logoColor=white">
@@ -17,7 +17,7 @@ Plataforma para quem está começando e quer **praticar o dia a dia real de dese
 
 Você entende um código que não escreveu, lê a documentação, corrige um bug ou implementa uma feature sem quebrar o que já existe, e entrega o link da sua solução. Cada chamado concluído aparece no seu perfil público.
 
-> **Status:** o **backend do MVP está pronto** (fases 0 a 10): login com GitHub, catálogo, progresso, perfil público, exclusão de conta, administração de chamados, documentação da API e imagem Docker. A hospedagem está decidida (backend e banco no Railway; ver [Publicação](#publicação-no-railway)); as **telas do front-end estão prontas** (com testes fim a fim e a configuração da Vercel; falta publicar). Os 9 chamados do piloto estão publicados; falta cadastrá-los no ambiente publicado. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
+> **Status:** o **MVP está publicado** em **[chama-o-dev.vercel.app](https://chama-o-dev.vercel.app)**, com o front-end na Vercel, a API e o banco no Railway (ver [Publicação](#publicação)) e os 9 chamados do piloto no catálogo. O nível de cada chamado é uma estimativa: ainda não foi calibrado com pessoas resolvendo. O serviço dorme quando fica sem uso, então o primeiro acesso pode demorar cerca de 1 minuto ou falhar uma vez. A documentação, o modelo de domínio, a arquitetura e o design das telas estão em [`docs/`](docs/).
 
 ## Sumário
 
@@ -296,7 +296,7 @@ Essa forma usa o perfil `prod`: sem dados de teste, sem documentação interativ
 | Variável | Para que serve | Obrigatória em `prod` |
 | --- | --- | --- |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Banco e credenciais do PostgreSQL | Sim |
-| `DB_URL` | URL JDBC, por exemplo `jdbc:postgresql://localhost:5432/chamaodev` (o Compose completo monta a sua) | Sim |
+| `DB_URL` | URL JDBC, por exemplo `jdbc:postgresql://localhost:5432/chamaodev` (o Compose completo monta a sua). Sem usuário nem senha na URL: a aplicação recusa `@` | Sim |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth App do GitHub, para o login (em produção, um OAuth App **separado** do de desenvolvimento) | Sim |
 | `JWT_SECRET` | Chave de assinatura do token de acesso (Base64 de pelo menos 32 bytes, por exemplo `openssl rand -base64 48`) | Sim |
 | `FRONTEND_REDIRECT_URL` | URL do front-end para onde o login redireciona (`https://dominio/auth/callback`) | Sim |
@@ -312,14 +312,14 @@ O `.env` está no `.gitignore` e **nunca** vai para o Git. Se um segredo for exp
 
 O recomendado é servir o front-end e a API sob o **mesmo site** (por exemplo `https://dominio/` e `https://dominio/api`, atrás de um proxy). O cookie do refresh token é `SameSite=Lax`, e o navegador **não o envia** em requisições entre sites diferentes; sem ele, a renovação do token falha. Por isso o CORS vem **desligado** (`CORS_ALLOWED_ORIGINS` vazia). Se for preciso, informe as origens exatas (sem `*`); a API então aceita credenciais só delas.
 
-### Publicação no Railway
+### Publicação
 
-A API e o PostgreSQL ficam no Railway (plano Hobby); o front-end, na Vercel, depois. O Railway constrói o `Dockerfile` da raiz direto do GitHub a cada push na `main`, esperando o CI ficar verde ("Wait for CI"). **O repositório não guarda nenhuma credencial de deploy** (sem token nem secret do Railway no GitHub); os segredos de produção vivem só no painel de variáveis do Railway. O banco é acessado pela rede privada do projeto, sem acesso público.
+A API e o PostgreSQL ficam no Railway (plano Hobby); o front-end, na Vercel (Root Directory `frontend`, sem variáveis de ambiente). O Railway constrói o `Dockerfile` da raiz direto do GitHub a cada push na `main`, esperando o CI ficar verde ("Wait for CI"). **O repositório não guarda nenhuma credencial de deploy** (sem token nem secret do Railway no GitHub); os segredos de produção vivem só no painel de variáveis do Railway. O banco é acessado pela rede privada do projeto, sem acesso público.
 
 Pontos de atenção:
 
 - **App Sleeping:** o serviço dorme sem tráfego; o primeiro acesso depois disso pode levar cerca de 1 minuto (e a primeira resposta pode ser um erro 502).
-- **Sem backup automático:** antes de desligar, `pg_dump` manual (ver RN-40 no [`docs/03`](docs/03-regras-de-negocio.md)).
+- **Sem backup automático:** antes de desligar, `pg_dump` manual (ver RN-42 no [`docs/03`](docs/03-regras-de-negocio.md)).
 - **Mesmo site:** a API em `*.up.railway.app` e o front-end em `*.vercel.app` são sites diferentes, e o cookie do refresh não iria entre eles. Por isso a Vercel repassa `/api`, `/oauth2` e `/login` para a API ([`frontend/vercel.json`](frontend/vercel.json)), e o navegador fala só com um domínio. Variáveis no Railway: `FRONTEND_REDIRECT_URL` e `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_REDIRECTURI`, ambas com o domínio da Vercel ([`docs/08`](docs/08-arquitetura-front-end.md), seção 9).
 - **Zero dados de teste em produção:** o catálogo começa vazio; os chamados entram por `POST /api/admin/tickets`.
 
@@ -363,7 +363,7 @@ Tudo o que define o projeto está em [`docs/`](docs/).
 | --- | --- |
 | [01. Visão e escopo](docs/01-visao-e-escopo.md) | Propósito, escopo do MVP e decisões |
 | [02. Padrão de chamado](docs/02-padrao-de-chamado.md) | Como é um repositório de chamado |
-| [03. Regras de negócio](docs/03-regras-de-negocio.md) | RN-01 a RN-41 |
+| [03. Regras de negócio](docs/03-regras-de-negocio.md) | RN-01 a RN-43 |
 | [04. Modelo de domínio](docs/04-modelo-de-dominio.md) | Entidades, estados e invariantes |
 | [05. Arquitetura](docs/05-arquitetura.md) | Módulos, endpoints, JWT e integração com o GitHub |
 | [06. Identidade visual](docs/06-identidade-visual.md) | Logo, paleta e tipografia |
@@ -378,10 +378,10 @@ Tudo o que define o projeto está em [`docs/`](docs/).
 - [x] Módulos `user`, `ticket`, `github`, `authentication`, `progress` e `profile`
 - [x] Exclusão de conta, administração de chamados, documentação da API e imagem Docker
 - [x] Hospedagem decidida (Railway) e perfil `prod` pronto para ela
-- [ ] Publicar no Railway: domínio, OAuth App e segredos de produção (passos manuais)
-- [ ] Primeiro chamado e piloto de 9 chamados
-- [ ] Front-end e publicação (Vercel e Railway)
-- [ ] Catálogo de 60 chamados e lançamento
+- [x] Piloto de 9 chamados
+- [x] Front-end e publicação (Vercel e Railway)
+- [ ] Testar os chamados com pessoas e calibrar os níveis
+- [ ] Mais chamados (depois do MVP)
 
 O plano detalhado, fase por fase, é mantido no Notion.
 
