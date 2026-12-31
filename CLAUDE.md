@@ -54,7 +54,7 @@ O plano das fases fica em `.claude/plano/` (o status verdadeiro vem do `git log`
 
 ## Front-end (`frontend/`, docs/08, docs/07 e docs/telas)
 React + TypeScript (estrito) + Vite, React Router, TanStack Query, Tailwind, Vitest + Testing Library + MSW, Playwright. Organização por funcionalidade e depois por camada (`features/<nome>/components|hooks|api.ts|types.ts`, `shared/`). Uma funcionalidade não importa de outra; `shared/` não importa de `features/`.
-- **Comandos** (sempre com `--prefix frontend`): `npm --prefix frontend run dev` (proxy para a API local em `localhost:8080`), `dev:mock` (API simulada com MSW), `verify` (lint, tipos, testes e build). Um item de front só está pronto com `npm --prefix frontend run verify` verde.
+- **Comandos** (sempre com `--prefix frontend`): `npm --prefix frontend run dev` (proxy para a API local em `localhost:8080`), `dev:mock` (API simulada com MSW), `verify` (lint, tipos, testes, build e testes de fumaça com Playwright, que precisam do Chromium instalado). Um item de front só está pronto com `npm --prefix frontend run verify` verde.
 - Código e nomes em **inglês**; textos da interface em **português do Brasil**, no tom do doc 07. Commits: `feat(frontend): ...`, `test(frontend): ...`, `build(frontend): ...`.
 - **Design:** cor, fonte, raio e espaçamento vêm só do tema do Tailwind (doc 07). Nenhum valor solto nos componentes. Cada tela é conferida com `/conferir-tela` contra a imagem de `docs/telas/`.
 - **API:** só pelo cliente de `shared/api`. Tipos baseados nos DTOs reais do back-end; **nunca invente campos**. Mensagens decididas pelo `code` do erro (doc 05, seção 9), nunca pelo texto.
