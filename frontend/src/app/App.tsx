@@ -7,6 +7,7 @@ import { SessionExpiredPage } from '../features/auth/components/SessionExpiredPa
 import { HomePage } from '../features/home/components/HomePage.tsx'
 import { HowItWorksPage } from '../features/home/components/HowItWorksPage.tsx'
 import { AppLayout } from './AppLayout.tsx'
+import { CatalogRoute } from './CatalogRoute.tsx'
 import { EntryCard } from './EntryCard.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
 import { ProvisionalPage } from './ProvisionalPage.tsx'
@@ -22,6 +23,7 @@ export function App() {
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomePage entry={<EntryCard />} />} />
           <Route path="/como-funciona" element={<HowItWorksPage />} />
+          <Route path="/chamados" element={<CatalogRoute />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/sessao-expirada" element={<SessionExpiredPage />} />
           <Route

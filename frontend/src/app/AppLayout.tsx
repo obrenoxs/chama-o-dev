@@ -24,7 +24,7 @@ export function AppLayout() {
         <Avatar name={user.name ?? user.username} />
       </Link>
     ) : status === 'restoring' || hasOwnEntry ? null : (
-      <LoginButton variant="text" />
+      <LoginButton variant={pathname === '/chamados' ? 'highlight' : 'text'} />
     )
 
   return (
