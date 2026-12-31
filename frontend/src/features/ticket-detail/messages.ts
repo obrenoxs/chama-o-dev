@@ -22,6 +22,8 @@ const BANNER: Partial<Record<string, { title: string; message: string }>> = {
   TICKET_NOT_COMPLETED: STATE_CHANGED,
   TICKET_NOT_FOUND: STATE_CHANGED,
   TICKET_CONCURRENT_UPDATE: { title: 'Houve duas alterações ao mesmo tempo', message: 'Tente de novo' },
+  // The server did answer: saying we could not reach it sends people looking in the wrong place
+  INTERNAL_ERROR: { title: 'O servidor encontrou um erro', message: 'Tente de novo em instantes' },
 }
 
 const UNKNOWN = { title: 'Não conseguimos falar com o servidor', message: 'Tente de novo' }

@@ -121,6 +121,15 @@ class GitHubClientTest {
     }
 
     @Test
+    void getRepository_shouldIgnoreTheLineBreakPastedAroundTheToken() {
+        stub(200, REPOSITORY_JSON);
+
+        newClient(" fake-token-for-tests\n", Duration.ofSeconds(2)).getRepository(ref);
+
+        assertThat(requestHeaders.get().getFirst("Authorization")).isEqualTo("Bearer fake-token-for-tests");
+    }
+
+    @Test
     void getRepository_shouldReturnNullTemplate_whenResponseHasNoTemplateRepository() {
         stub(200, REPOSITORY_WITHOUT_TEMPLATE_JSON);
 

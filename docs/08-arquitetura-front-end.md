@@ -250,7 +250,8 @@ Tom do documento 07: dizer o que houve e o que fazer.
 | `ACCOUNT_DELETION_NOT_CONFIRMED` | Excluir conta | O nome digitado não confere com o da conta | Mantém o campo |
 | `VALIDATION_ERROR` | Entregar e editar o link | Confira o link e tente de novo | Mantém o campo |
 | `TOKEN_EXPIRED`, `INVALID_TOKEN`, `INVALID_REFRESH_TOKEN` | Qualquer | Tratados pela sessão (seção 5), sem mensagem solta | |
-| `INTERNAL_ERROR`, código desconhecido, erro de rede ou 5xx (inclusive resposta que não é JSON, como o 502 do repasse com o back-end dormindo) | Qualquer | Não conseguimos falar com o servidor. Tente de novo | Botão de tentar de novo |
+| `INTERNAL_ERROR` | Ações do chamado | O servidor encontrou um erro. Tente de novo em instantes | Mantém a tela |
+| `INTERNAL_ERROR` fora das ações do chamado, código desconhecido, erro de rede ou 5xx (inclusive resposta que não é JSON, como o 502 do repasse com o back-end dormindo) | Qualquer | Não conseguimos falar com o servidor. Tente de novo | Botão de tentar de novo |
 
 A decisão é pelo `code`, nunca pelo texto de `message`, que pode mudar (documento 05).
 
