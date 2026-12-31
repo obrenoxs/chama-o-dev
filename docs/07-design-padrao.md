@@ -109,7 +109,10 @@ Sentenças curtas, verbo primeiro nos botões, sem pontuação final em rótulos
 | Catálogo | Grade de cards em formato de ticket (3 por linha), filtro de nível em segmentos, filtro de tipo opcional, paginação de 10 em 10. Sem filtro por tag no MVP (a API filtra só por nível e tipo) |
 | Detalhe do chamado | Disponível: duas colunas, com cartão de ações à direita. Em andamento e concluído: jornada em 3 etapas (Iniciado, Resolver, Entregar) |
 | Meus chamados | Em andamento em cards com botão Continuar; concluídos em lista compacta com selo de CI e data |
-| Perfil público | Cartão de topo (avatar, nome, usuário, membro desde, Ver no GitHub, números), nuvem de conceitos praticados e lista de chamados concluídos com selo de CI e link da solução |
+| Perfil público | Cartão de topo (avatar, nome, usuário, Ver no GitHub, números), nuvem de conceitos praticados e lista de chamados concluídos com selo de CI e link da solução. "Membro desde", que aparece na imagem 07, ficou fora do MVP |
+| Minha conta | Dados do usuário com o botão Sair e, em um cartão com borda vermelha, a exclusão, confirmada em um diálogo com o nome de usuário |
+
+O nome da empresa fictícia, presente em várias imagens, também ficou fora do MVP (documento 08, seção 6.2).
 
 ### Estados do detalhe
 

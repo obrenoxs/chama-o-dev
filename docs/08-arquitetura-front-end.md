@@ -63,7 +63,7 @@ frontend/
 ├── tooling/                          testes das próprias ferramentas (lint)
 └── src/
     ├── main.tsx
-    ├── app/                          App, rotas, provedores
+    ├── app/                          App, rotas, provedores e os *Route, que passam a sessão às telas
     ├── features/
     │   ├── auth/                     sessão, login, callback, rota protegida
     │   ├── home/
@@ -82,7 +82,9 @@ frontend/
     └── test/                         configuração dos testes, simulações da API (MSW)
 ```
 
-Regras de dependência (como no back-end): uma funcionalidade **não importa** de outra; o que for comum sobe para `shared/`. `shared/` nunca importa de `features/`.
+Regras de dependência (como no back-end): uma funcionalidade **não importa** de outra; o que for comum sobe para `shared/`. `shared/` nunca importa de `features/`. Quando uma tela precisa da sessão (catálogo, detalhe, meus chamados, conta), quem a entrega é um arquivo `*Route` em `app/`, por propriedade.
+
+Imagens externas: só a foto do perfil, de `https://avatars.githubusercontent.com/` (sem *referrer*). A política de conteúdo do deploy precisa permitir esse endereço.
 
 ## 4. Rotas
 
