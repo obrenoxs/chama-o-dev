@@ -8,7 +8,7 @@ export type SessionState =
   | { status: 'restoring' | 'anonymous' | 'expired' | 'unavailable'; user: null }
   | { status: 'authenticated'; user: UserResponse }
 
-export type SessionEvent = 'logged-out' | 'expired'
+export type SessionEvent = 'logged-out' | 'expired' | 'account-deleted'
 
 const LOCK_NAME = 'chama-o-dev:auth'
 export const CHANNEL_NAME = 'chama-o-dev:session'
@@ -177,6 +177,15 @@ export function createSession(queryClient: QueryClient) {
       return exclusive(async () => {
         await logoutRequest()
         end('logged-out')
+        channel.postMessage({ type: 'logout' })
+      })
+    },
+
+    // The account is gone, so the local session ends even if the logout cannot be confirmed
+    accountDeleted: (): Promise<void> => {
+      return exclusive(async () => {
+        await logoutRequest().catch(() => undefined)
+        end('account-deleted')
         channel.postMessage({ type: 'logout' })
       })
     },

@@ -8,5 +8,5 @@ export function useSession() {
   }
   const state = useSyncExternalStore(session.subscribe, session.getState)
 
-  return { ...state, logout: session.logout, retry: session.retry }
+  return { ...state, logout: session.logout, retry: session.retry, accountDeleted: session.accountDeleted }
 }
