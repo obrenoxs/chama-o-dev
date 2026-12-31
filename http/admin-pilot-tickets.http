@@ -1,0 +1,189 @@
+### Cadastro dos 9 chamados do piloto (somente mantenedores).
+### Token: em http/http-client.private.env.json (fora do Git), no formato
+### { "<ambiente>": { "accessToken": "<cole o token aqui>" } }
+### O usuário precisa ter o papel MAINTAINER. O host vem de http-client.env.json.
+###
+### Atenção: no ambiente "dev" o seed já usa os ids 1 a 10, então a resposta será
+### 409 TICKET_ALREADY_EXISTS. Rode contra um ambiente sem o seed de desenvolvimento.
+### Cada requisição devolve 201; repetir uma já cadastrada devolve 409.
+
+### Chamado 001: Mercadinho Rápido
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 1,
+  "title": "Estorno de pedido não devolve o estoque",
+  "shortDescription": "Pedidos cancelados deixam o estoque incorreto.",
+  "type": "BUG",
+  "difficulty": "EASY",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-001-estorno-de-pedido",
+  "tags": [
+    "jpa",
+    "transacoes",
+    "testes-de-integracao"
+  ]
+}
+
+### Chamado 002: FitCerto
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 2,
+  "title": "Mensalidade aparece como vencida no próprio dia do vencimento",
+  "shortDescription": "Alunos em dia são barrados na catraca antes de o prazo acabar.",
+  "type": "BUG",
+  "difficulty": "EASY",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-002-mensalidade-vencida",
+  "tags": [
+    "datas-e-horas",
+    "testes-unitarios"
+  ]
+}
+
+### Chamado 003: Páginas & Café
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 3,
+  "title": "Cadastro de leitor aceita e-mail e CPF inválidos",
+  "shortDescription": "Validar os dados do leitor e devolver um erro padronizado.",
+  "type": "FEATURE",
+  "difficulty": "EASY",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-003-cadastro-de-leitor",
+  "tags": [
+    "validacao",
+    "dto",
+    "status-http",
+    "tratamento-de-excecoes"
+  ]
+}
+
+### Chamado 004: VetAmigo
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 4,
+  "title": "Agendamento de consultas sem conflito de horário",
+  "shortDescription": "A recepção precisa marcar consultas sem colocar o veterinário em dois atendimentos ao mesmo tempo.",
+  "type": "FEATURE",
+  "difficulty": "MEDIUM",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-004-agendamento-de-consultas",
+  "tags": [
+    "regras-de-negocio",
+    "consultas",
+    "testes-de-integracao"
+  ]
+}
+
+### Chamado 005: Prato Feito Express
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 5,
+  "title": "Cupom e frete com centavos de diferença",
+  "shortDescription": "Em alguns pedidos, os valores cobrados não batem com a conta do financeiro.",
+  "type": "BUG",
+  "difficulty": "MEDIUM",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-005-cupom-e-frete",
+  "tags": [
+    "bigdecimal",
+    "calculos-financeiros",
+    "testes-unitarios"
+  ]
+}
+
+### Chamado 006: Aprende+
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 6,
+  "title": "Listagem de turmas demora para carregar",
+  "shortDescription": "A tela de turmas ficou lenta à medida que a escola cresceu.",
+  "type": "BUG",
+  "difficulty": "MEDIUM",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-006-listagem-de-turmas",
+  "tags": [
+    "n-mais-1",
+    "jpa",
+    "relacionamentos",
+    "paginacao"
+  ]
+}
+
+### Chamado 007: RotaLivre
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 7,
+  "title": "Fluxo da locação - retirada, devolução e multa por atraso",
+  "shortDescription": "O sistema só faz reservas; falta controlar o resto da locação.",
+  "type": "FEATURE",
+  "difficulty": "HARD",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-007-fluxo-de-locacao",
+  "tags": [
+    "maquina-de-estados",
+    "regras-de-negocio",
+    "calculos-financeiros"
+  ]
+}
+
+### Chamado 008: Cofrinho
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 8,
+  "title": "Saldo não bate depois de transferências ao mesmo tempo",
+  "shortDescription": "Operações simultâneas deixam saldos e extratos inconsistentes.",
+  "type": "BUG",
+  "difficulty": "HARD",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-008-saldo-de-transferencias",
+  "tags": [
+    "concorrencia",
+    "transacoes",
+    "jpa"
+  ]
+}
+
+### Chamado 009: Feira Online
+POST {{host}}/api/admin/tickets
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 9,
+  "title": "Faixa de comissão por volume e área do vendedor",
+  "shortDescription": "Unificar o cálculo de comissão, criar um desconto por volume e a área do vendedor.",
+  "type": "FEATURE",
+  "difficulty": "HARD",
+  "templateRepositoryUrl": "https://github.com/chamaodev-chamados/chamado-009-comissao-e-area-do-vendedor",
+  "tags": [
+    "refatoracao",
+    "regras-de-negocio",
+    "autorizacao"
+  ]
+}

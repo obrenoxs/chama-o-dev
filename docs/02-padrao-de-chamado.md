@@ -96,7 +96,16 @@ Escrito como um ticket real, em tom de equipe de trabalho, nunca como enunciado 
 | Fora de escopo | O que não deve ser mexido |
 | Restrições | "Não quebrar os testes existentes", prazos fictícios, etc. |
 
-O ticket nunca entrega a solução. Dicas, se houver, ficam numa seção separada e recolhida ("Precisa de uma pista?").
+O ticket nunca entrega a solução. Dicas, se houver, ficam no fim do ticket, numa seção recolhida:
+
+```html
+<details>
+<summary>Precisa de uma pista?</summary>
+
+Texto da pista, que indica como investigar sem dizer o que mudar.
+
+</details>
+```
 
 ### 5.4 `docs/EMPRESA.md`
 
@@ -137,15 +146,26 @@ Um único workflow idêntico em todos os chamados (`.github/workflows/ci.yml`): 
 
 Observado no chamado 001: ao criar um repositório a partir do template, o CI da cópia **dispara sozinho** logo após a criação. Num BUG, essa primeira execução já fica vermelha, que é o resultado esperado antes da correção.
 
-## 8. Faixas de tamanho por nível (ponto de partida, a calibrar no piloto)
+## 8. Critérios de nível (provisórios)
 
-| Nível | Tamanho do código | Foco |
-|---|---|---|
-| Fácil | Poucas classes, 1 a 2 entidades, ajuste localizado | Ler o código e mexer em um ponto |
-| Médio | Várias classes, regra de negócio com mais de um passo, 2 a 4 entidades | Entender o fluxo e implementar sem quebrar vizinhos |
-| Difícil | Fluxo extenso, regras que interagem, ambiguidade a resolver | Interpretar, decidir e proteger o que já existe |
+> **Ainda não calibrados com pessoas.** Os números abaixo descrevem os 9 chamados do piloto, cujo nível foi estimado por quem os criou. O teste com pessoas resolvendo foi adiado (decisão de 2026-12-30), então não há tempo medido nem pontos de travamento. Revise esta seção quando houver.
 
-Estas faixas **não são definitivas**. Elas serão ajustadas comparando os 9 chamados do piloto (D-07).
+| Critério | Fácil | Médio | Difícil |
+|---|---|---|---|
+| Classes em `src/main` | 15 a 22 | 23 a 35 | 23 a 35 |
+| Linhas Java em `src/main` | até 500 | 600 a 900 | 600 a 900 |
+| Entidades | 1 a 2 | 3 a 5 | 3 a 5 |
+| `tempo-estimado-horas` (estimativa, não medição) | 1 a 2 | 3 a 4 | 5 ou mais |
+| Foco | Ler o código e mexer em um ponto | Entender um fluxo e mudar sem quebrar os vizinhos | Ver o que não aparece numa leitura direta, ou decidir |
+
+O tamanho do código separa o fácil dos demais, mas **não separa médio de difícil**. Um chamado é difícil quando atende a pelo menos um destes itens:
+
+- regras que interagem entre si (por exemplo, uma máquina de estados com cálculo que depende do estado);
+- defeito que não aparece seguindo uma única execução (por exemplo, concorrência);
+- ambiguidade proposital que o usuário precisa resolver;
+- regras duplicadas ou divergentes que precisam ser refatoradas sem mudar o que já funciona.
+
+O tamanho da solução **não** é critério: no piloto, vai de 1 a 119 linhas adicionadas no fácil, de 5 a 200 no médio e de 38 a 475 no difícil. FEATURE pede mais código que BUG em qualquer nível.
 
 ## 9. Checklist de qualidade (antes de publicar um chamado)
 
@@ -163,8 +183,7 @@ Estas faixas **não são definitivas**. Elas serão ajustadas comparando os 9 ch
 
 ## 10. Em aberto
 
-- Revisão da lista de tags depois do piloto (tags que ninguém usa saem, as que faltam entram).
-- Formato exato da seção de dicas do ticket.
+- Calibrar os critérios de nível (seção 8) com 1 ou 2 pessoas resolvendo os chamados: tempo, onde travaram e o que não entenderam do ticket.
 
 ## 11. Decidido: testes em chamados de FEATURE
 
@@ -173,9 +192,9 @@ O usuário escreve os próprios testes (D-13). Consequências para o padrão:
 - O selo de CI de uma FEATURE prova que nada quebrou e que os testes do usuário passam, mas não prova sozinho que a funcionalidade está correta. Isso é aceito no MVP (D-03).
 - Testes oficiais ocultos ficam para uma fase futura.
 
-## 12. Tags de conceito (lista inicial do MVP)
+## 12. Tags de conceito
 
-Cada chamado recebe de 2 a 4 tags, sempre em minúsculas e com hífen. A lista abaixo é o ponto de partida e será revisada após o piloto de 9 chamados.
+Cada chamado recebe de 2 a 4 tags, sempre em minúsculas e com hífen. A lista foi revisada após o piloto e mantida inteira: as tags que os 9 chamados não usaram continuam disponíveis para os próximos.
 
 | Grupo | Tags |
 |---|---|
@@ -195,3 +214,4 @@ Cada chamado recebe de 2 a 4 tags, sempre em minúsculas e com hífen. A lista a
 | 2026-12-08 | Java 25 como padrão; testes de FEATURE escritos pelo usuário |
 | 2026-12-08 | Lista inicial de tags do MVP (seção 12) |
 | 2026-12-21 | Ajustes após o chamado 001: tags do exemplo do `chamado.yml`, stack confirmada (Spring Boot 4.2.0), regras de histórico neutro e de repositório de soluções, e novos itens no checklist (`mvnw` executável e teste de usuário) |
+| 2026-12-30 | Após o piloto: critérios de nível provisórios (sem teste com pessoas), formato da pista e revisão das tags (lista mantida) |
