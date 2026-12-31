@@ -6,6 +6,7 @@ import { ProtectedRoute } from '../features/auth/components/ProtectedRoute.tsx'
 import { SessionExpiredPage } from '../features/auth/components/SessionExpiredPage.tsx'
 import { HomePage } from '../features/home/components/HomePage.tsx'
 import { HowItWorksPage } from '../features/home/components/HowItWorksPage.tsx'
+import { ProfilePage } from '../features/profile/components/ProfilePage.tsx'
 import { AppLayout } from './AppLayout.tsx'
 import { CatalogRoute } from './CatalogRoute.tsx'
 import { EntryCard } from './EntryCard.tsx'
@@ -25,6 +26,7 @@ export function App() {
           <Route path="/" element={<HomePage entry={<EntryCard />} />} />
           <Route path="/como-funciona" element={<HowItWorksPage />} />
           <Route path="/chamados" element={<CatalogRoute />} />
+          <Route path="/perfil/:username" element={<ProfilePage notFound={<NotFoundPage />} />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/sessao-expirada" element={<SessionExpiredPage />} />
           <Route
