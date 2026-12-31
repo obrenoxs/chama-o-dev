@@ -57,10 +57,12 @@ O front-end mora em `frontend/`, dentro deste repositório. A organização espe
 frontend/
 ├── package.json, package-lock.json   (o lock é versionado)
 ├── vite.config.ts, tsconfig*.json, eslint.config.*
+├── playwright.config.ts, vercel.json
 ├── index.html
 ├── public/                           favicon e logos (de docs/identidade)
 ├── scripts/                          capturas de tela (Playwright)
-├── tooling/                          testes das próprias ferramentas (lint)
+├── tooling/                          testes das ferramentas e da configuração (lint, tema, Vercel)
+├── e2e/                              testes de fumaça no navegador, com a API simulada
 └── src/
     ├── main.tsx
     ├── app/                          App, rotas, provedores e os *Route, que passam a sessão às telas
@@ -284,12 +286,12 @@ Sem sombras. Contraste: laranja `#FF7A1A` nunca como cor de texto sobre creme. O
 
 **Desenvolvimento.** O Vite serve o front em `localhost:5173` e faz **proxy** de `/api`, `/oauth2` e `/login` para `localhost:8080`, com `changeOrigin: true`: sem isso, a API montaria o `redirect_uri` do OAuth com a porta 5173, diferente da cadastrada no GitHub. Para o navegador é um site só, então não há CORS e o cookie funciona. O OAuth App de desenvolvimento mantém o callback `http://localhost:8080/login/oauth2/code/github`, e a API redireciona para `app.frontend.redirect-url` (`http://localhost:5173/auth/callback`). Há também o modo `dev:mock`, que usa a API simulada (MSW) para ver todos os estados das telas sem back-end.
 
-**Produção.** O front vai para a Vercel, com `frontend/` como diretório raiz. O `vercel.json` faz três coisas: repassa `/api/*`, `/oauth2/*` e `/login/*` para o back-end no Railway (*rewrite*, o navegador continua falando só com o domínio da Vercel), devolve `index.html` para as rotas do React, e define cabeçalhos de segurança (incluindo uma política de conteúdo restritiva). Como o front e a API ficam no mesmo site, o CORS continua **desligado** (decisão da Fase 10).
+**Produção.** O front vai para a Vercel, com `frontend/` como diretório raiz. O `vercel.json` faz três coisas: repassa `/api/*`, `/oauth2/*` e `/login/*` para o back-end no Railway (*rewrite*, o navegador continua falando só com o domínio da Vercel), devolve `index.html` para as rotas do React, e define cabeçalhos de segurança (incluindo uma política de conteúdo restritiva). Também desliga o cache da Vercel nas três rotas repassadas (`x-vercel-enable-rewrite-caching: 0`), porque as respostas podem ser de um usuário específico. O back-end é `https://chama-o-dev-production.up.railway.app`. A política não permite `data:`, por isso o build não embute arquivos no código (`assetsInlineLimit: 0`). O teste `frontend/tooling/vercel.test.ts` guarda essas regras. Como o front e a API ficam no mesmo site, o CORS continua **desligado** (decisão da Fase 10).
 
 Ajustes no back-end/variáveis para a produção (manuais, item 13.16):
 - OAuth App de produção: callback `https://<domínio-da-vercel>/login/oauth2/code/github`.
 - `FRONTEND_REDIRECT_URL = https://<domínio-da-vercel>/auth/callback`.
-- A URL de retorno do OAuth que o Spring monta depende do host da requisição. Se o repasse da Vercel não preservar o host original, o login falha com `redirect_uri` incorreto. Por isso essa URL deve poder ser fixada por variável de ambiente, em vez de depender dos cabeçalhos. O Spring Boot já aceita `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_REDIRECTURI`; o item 13.15 confirma com um teste se basta, antes de mexer no código.
+- A URL de retorno do OAuth que o Spring monta depende do host da requisição. Se o repasse da Vercel não preservar o host original, o login falha com `redirect_uri` incorreto. Por isso essa URL deve poder ser fixada por variável de ambiente, em vez de depender dos cabeçalhos. Em produção, defina `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_REDIRECTURI = https://<domínio-da-vercel>/login/oauth2/code/github`. Não precisou mudar o código: `FixedRedirectUriIntegrationTest` confirma que a variável vale mais que o host da requisição.
 
 ## 10. Testes
 
@@ -298,9 +300,9 @@ Ajustes no back-end/variáveis para a produção (manuais, item 13.16):
 | Componentes | Vitest + Testing Library | Chips, card, campos, estados |
 | Sessão e cliente HTTP | Vitest + MSW | Renovação em fila única, expiração, restauração, logout, e o caminho do erro e do ataque (duas requisições vencendo juntas devem gerar **uma** renovação) |
 | Telas | Vitest + Testing Library + MSW | Cada estado do detalhe, cada mensagem de erro, filtros do catálogo na URL |
-| Fim a fim | Playwright | Capturas para comparar com `docs/telas/` e 1 a 2 testes de fumaça |
+| Fim a fim | Playwright | Capturas para comparar com `docs/telas/` e 2 testes de fumaça (`e2e/`, API respondida no próprio navegador) |
 
-Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes + build, verde antes de cada commit.
+Portão de qualidade: `npm --prefix frontend run verify` = lint + tipos + testes + build + testes de fumaça, verde antes de cada commit. Precisa do Chromium do Playwright (`npx playwright install chromium`, dentro de `frontend/`).
 
 ## 11. Decisões
 

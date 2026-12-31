@@ -25,4 +25,8 @@ jobs:
 
       - run: npm --prefix frontend ci
 
+      # The browser of the end-to-end tests, in the version of the installed Playwright
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
       - run: npm --prefix frontend run verify

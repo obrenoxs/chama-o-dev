@@ -15,6 +15,11 @@ afterAll(() => {
   server.close()
 })
 
+// jsdom does not scroll
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => undefined
+}
+
 // jsdom has no modal dialogs (and some tests run without a DOM)
 if (typeof HTMLDialogElement !== 'undefined') {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
